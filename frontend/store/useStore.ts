@@ -3,6 +3,7 @@ import { Strategy, DeckStrategy } from "@/types/strategy";
 import { loadMarketplaceData, addOwnedStrategy, saveMarketplaceData, addStrategy as addStrategyToStorage } from "@/lib/storage";
 import { loadDeckData, saveDeckData, addToDeckStorage, updateDeckStrategy as updateDeckStrategyInStorage, removeFromDeckStorage } from "@/lib/deck-storage";
 import { AdvancedBacktestResult } from "@/lib/api";
+import { purchaseWithX402, registerStrategyForPayment } from "@/lib/x402";
 
 interface Store {
   strategies: Strategy[];
@@ -29,9 +30,9 @@ const initialStrategies: Strategy[] = [
     name: "Momentum Surge Hunter",
     author: "Alex Chen",
     ticker: "SPY",
-    owner: "user_123",
+    owner: "0x94EbCa00f94038c9217E022aE3cF149827cA8f59",
     access: "paid",
-    price: 45,
+    price: 0.005,
     summary: "Captures explosive momentum breakouts with adaptive volatility filters.",
     blocks: ["RSI", "MACD"],
     notes: "Optimized for trending markets with strong directional bias.",
@@ -68,7 +69,7 @@ const initialStrategies: Strategy[] = [
     name: "Volatility Compression Play",
     author: "Sarah Martinez",
     ticker: "QQQ",
-    owner: "user_456",
+    owner: "0x94EbCa00f94038c9217E022aE3cF149827cA8f59",
     access: "free",
     summary: "Exploits low volatility squeeze patterns followed by directional expansion.",
     blocks: ["Bollinger"],
@@ -105,9 +106,9 @@ const initialStrategies: Strategy[] = [
     name: "Mean Reversion Alpha",
     author: "Michael Zhang",
     ticker: "AAPL",
-    owner: "user_789",
+    owner: "0x94EbCa00f94038c9217E022aE3cF149827cA8f59",
     access: "paid",
-    price: 75,
+    price: 0.005,
     summary: "Statistical arbitrage on short-term price deviations from equilibrium.",
     blocks: ["RSI", "SMA"],
     curve: [
@@ -135,119 +136,6 @@ const initialStrategies: Strategy[] = [
       risk_management: {
         stop_loss_percentage: 0.02,
         take_profit_percentage: 0.05
-      }
-    }
-  },
-  {
-    id: "str_004",
-    name: "Trend Following Beast",
-    author: "David Park",
-    ticker: "TSLA",
-    owner: "user_234",
-    access: "paid",
-    price: 60,
-    summary: "Multi-timeframe trend confirmation with momentum acceleration filters.",
-    blocks: ["EMA", "MACD"],
-    curve: [
-      ["2024-01-01", 1000],
-      ["2024-02-01", 1200],
-      ["2024-03-01", 1050],
-      ["2024-04-01", 1450],
-      ["2024-05-01", 1320],
-      ["2024-06-01", 1650],
-    ],
-    stats: { cagr: 0.25, dd: 0.08, sharpe: 1.9 },
-    strategy_config: {
-      entry_rules: {
-        conditions: [
-          { indicator: "MACD", condition: "crossover_above", threshold: 0, description: "MACD bullish crossover" }
-        ],
-        logic: "OR"
-      },
-      exit_rules: {
-        conditions: [
-          { indicator: "MACD", condition: "crossover_below", threshold: 0, description: "MACD bearish crossover" }
-        ],
-        logic: "OR"
-      },
-      risk_management: {
-        stop_loss_percentage: 0.04,
-        take_profit_percentage: 0.08
-      }
-    }
-  },
-  {
-    id: "str_005",
-    name: "Swing Scalper Pro",
-    author: "Emma Rodriguez",
-    ticker: "NVDA",
-    owner: "user_567",
-    access: "free",
-    summary: "High-frequency swing trades on intraday momentum reversals.",
-    blocks: ["RSI"],
-    curve: [
-      ["2024-01-01", 1000],
-      ["2024-02-01", 1080],
-      ["2024-03-01", 1180],
-      ["2024-04-01", 1120],
-      ["2024-05-01", 1300],
-      ["2024-06-01", 1420],
-    ],
-    stats: { cagr: 0.16, dd: 0.04, sharpe: 1.8 },
-    strategy_config: {
-      entry_rules: {
-        conditions: [
-          { indicator: "RSI", condition: "less_than", threshold: 35, description: "RSI oversold" }
-        ],
-        logic: "OR"
-      },
-      exit_rules: {
-        conditions: [
-          { indicator: "RSI", condition: "greater_than", threshold: 65, description: "RSI neutral" }
-        ],
-        logic: "OR"
-      },
-      risk_management: {
-        stop_loss_percentage: 0.025,
-        take_profit_percentage: 0.05
-      }
-    }
-  },
-  {
-    id: "str_006",
-    name: "Breakout Sniper",
-    author: "James Liu",
-    ticker: "META",
-    owner: "user_890",
-    access: "paid",
-    price: 55,
-    summary: "Precision entries on confirmed volatility breakouts with volume validation.",
-    blocks: ["Bollinger", "EMA"],
-    curve: [
-      ["2024-01-01", 1000],
-      ["2024-02-01", 1140],
-      ["2024-03-01", 1320],
-      ["2024-04-01", 1250],
-      ["2024-05-01", 1480],
-      ["2024-06-01", 1600],
-    ],
-    stats: { cagr: 0.20, dd: 0.05, sharpe: 2.0 },
-    strategy_config: {
-      entry_rules: {
-        conditions: [
-          { indicator: "RSI", condition: "less_than", threshold: 40, description: "RSI oversold" }
-        ],
-        logic: "OR"
-      },
-      exit_rules: {
-        conditions: [
-          { indicator: "RSI", condition: "greater_than", threshold: 60, description: "RSI neutral" }
-        ],
-        logic: "OR"
-      },
-      risk_management: {
-        stop_loss_percentage: 0.03,
-        take_profit_percentage: 0.06
       }
     }
   },
@@ -301,17 +189,25 @@ export const useStore = create<Store>((set, get) => {
         return;
       }
 
-      // Paid strategy - simulate x402 payment with delay
+      // Paid strategy - use x402 payment protocol
       if (!strategy.price || !strategy.owner) {
         throw new Error("Strategy missing price or payment address");
       }
 
-      console.log("💰 Simulating x402 payment for strategy:", strategyId);
+      console.log("💰 Starting x402 payment for strategy:", strategyId);
       console.log("💵 Price:", strategy.price, "USDC on Base");
       console.log("📫 Pay to:", strategy.owner);
 
-      // Simulate payment processing delay (2-3 seconds)
-      await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
+      // Execute x402 payment flow
+      const result = await purchaseWithX402(
+        strategyId,
+        strategy.price,
+        strategy.owner
+      );
+
+      if (!result.success) {
+        throw new Error(result.message || "Payment failed");
+      }
 
       // Payment successful - add to owned
       set((state) => {
@@ -320,7 +216,7 @@ export const useStore = create<Store>((set, get) => {
         return { ownedStrategies: newOwned };
       });
 
-      console.log("✅ Strategy purchased and unlocked");
+      console.log("✅ Strategy purchased via x402:", result);
     } catch (error) {
       console.error("❌ Purchase failed:", error);
       throw error;
@@ -365,15 +261,58 @@ export const useStore = create<Store>((set, get) => {
 
   deployActiveStrategies: async () => {
     const { deck } = get();
-    const activeStrategies = deck.filter((s) => s.active);
 
-    // Simulate deployment delay
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // Prepare strategies for deployment
+    const strategies = deck.map((s) => ({
+      id: s.id,
+      name: s.name,
+      ticker: s.ticker || "SPY",
+      active: s.active,
+      priority: s.priority,
+      blocks: s.blocks,
+      stats: s.stats,
+      strategy_config: (s as any).strategy_config || {
+        entry_rules: {
+          conditions: [
+            { indicator: "RSI", condition: "less_than", threshold: 35, description: "RSI oversold" }
+          ],
+          logic: "OR"
+        },
+        exit_rules: {
+          conditions: [
+            { indicator: "RSI", condition: "greater_than", threshold: 65, description: "RSI neutral" }
+          ],
+          logic: "OR"
+        },
+        risk_management: {
+          stop_loss_percentage: 0.03,
+          take_profit_percentage: 0.06
+        }
+      }
+    }));
 
-    // In a real app, this would send strategies to a deployment service
-    console.log("Deploying active strategies:", activeStrategies.map((s) => s.name));
+    const activeStrategies = strategies.filter((s) => s.active);
+    console.log("🚀 Deploying strategies to backend:", activeStrategies.map((s) => s.name));
 
-    return Promise.resolve();
+    try {
+      const response = await fetch("http://localhost:8000/trading/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ strategies }),
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(`Deployment failed: ${error}`);
+      }
+
+      const result = await response.json();
+      console.log("✅ Deployment successful:", result);
+      return result;
+    } catch (error) {
+      console.error("❌ Deployment error:", error);
+      throw error;
+    }
   },
 
   setBacktestResults: (strategyId, results) =>

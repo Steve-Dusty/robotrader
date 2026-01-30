@@ -43,9 +43,10 @@ class LiveTradingEngine:
         self.total_trades = 0
         self.winning_trades = 0
 
-        # Aggressive trading params
-        self.check_interval = 3  # Check conditions every 3 seconds
+        # ULTRA aggressive trading params
+        self.check_interval = 1  # Check conditions every 1 second (ultra fast!)
         self.trade_cooldown = {}  # symbol -> last trade time
+        self.trade_cooldown_seconds = 2  # Reduced to 2 seconds for rapid trading
 
         # Strategy performance tracking
         self.strategy_performance = {}  # strategy_id -> {trades, wins, losses, pnl, last_trades}
@@ -238,7 +239,7 @@ class LiveTradingEngine:
 
         # Check cooldown to prevent rapid trading
         last_trade = self.trade_cooldown.get(symbol, 0)
-        if (datetime.now().timestamp() - last_trade) < 10:  # 10 sec cooldown
+        if (datetime.now().timestamp() - last_trade) < self.trade_cooldown_seconds:
             return False
 
         # Get strategy configuration
@@ -464,6 +465,9 @@ class LiveTradingEngine:
             "confidence": "high" if len(conditions) > 1 else "medium"
         })
 
+        # Update equity with trade marker
+        self.update_equity(trade_action="buy", trade_symbol=symbol)
+
         logger.info(f"🟢 BUY {quantity:.2f} {symbol} @ ${price:.2f}")
 
     def execute_sell(self, symbol: str, strategy: Dict):
@@ -545,11 +549,14 @@ class LiveTradingEngine:
             "pnl": pnl
         })
 
+        # Update equity with trade marker
+        self.update_equity(trade_action="sell", trade_symbol=symbol, trade_pnl=pnl)
+
         logger.info(f"🔴 SELL {quantity:.2f} {symbol} @ ${price:.2f} | P&L: ${pnl:.2f}")
         logger.info(f"📊 Strategy {strategy_id}: {perf['wins']}/{perf['trades']} wins ({perf['wins']/perf['trades']*100:.1f}%)")
 
-    def update_equity(self):
-        """Update equity curve"""
+    def update_equity(self, trade_action: str = None, trade_symbol: str = None, trade_pnl: float = None):
+        """Update equity curve with optional trade markers"""
         positions_value = sum(
             pos["quantity"] * self.live_prices.get(symbol, pos["avg_price"])
             for symbol, pos in self.positions.items()
@@ -557,12 +564,22 @@ class LiveTradingEngine:
 
         total_equity = self.cash + positions_value
 
-        self.equity_history.append({
+        point = {
             "timestamp": datetime.now().isoformat(),
             "equity": total_equity,
             "cash": self.cash,
             "positions_value": positions_value
-        })
+        }
+
+        # Add trade marker if this is a trade point
+        if trade_action:
+            point["trade"] = {
+                "action": trade_action,  # "buy" or "sell"
+                "symbol": trade_symbol,
+                "pnl": trade_pnl
+            }
+
+        self.equity_history.append(point)
 
     def get_market_type(self, symbol: str) -> str:
         """Determine market type from symbol"""
@@ -574,32 +591,72 @@ class LiveTradingEngine:
             return "stock"
 
     async def fetch_prices_from_massive(self):
-        """Fetch latest prices - using FAKE data simulating different markets"""
+        """Fetch latest prices - simulating realistic market patterns that trigger signals"""
         import random
+        import math
 
         symbols = list(set([s["ticker"] for s in self.strategies]))
 
         for symbol in symbols:
             market_type = self.get_market_type(symbol)
 
-            # Initialize price based on market type
+            # Initialize price and trend state
             if symbol not in self.live_prices:
                 if market_type == "crypto":
-                    self.live_prices[symbol] = 30000.0 if "BTC" in symbol else 2000.0
+                    base_price = 30000.0 if "BTC" in symbol else 2000.0
                 elif market_type == "forex":
-                    self.live_prices[symbol] = 1.10
+                    base_price = 1.10
                 else:  # stock
-                    self.live_prices[symbol] = 150.0
-            else:
-                # Different volatility for different markets
-                if market_type == "crypto":
-                    change = random.uniform(-500, 500)  # High volatility
-                elif market_type == "forex":
-                    change = random.uniform(-0.002, 0.002)  # Low volatility
-                else:  # stock
-                    change = random.uniform(-3, 3)  # Medium volatility
+                    # Use realistic base prices for common stocks
+                    stock_prices = {
+                        "SPY": 480.0, "QQQ": 420.0, "AAPL": 185.0, "TSLA": 250.0,
+                        "NVDA": 550.0, "META": 380.0, "GOOGL": 145.0, "MSFT": 410.0,
+                        "AMZN": 180.0, "AMD": 130.0
+                    }
+                    base_price = stock_prices.get(symbol, 150.0)
 
-                self.live_prices[symbol] += change
+                self.live_prices[symbol] = base_price
+
+                # Initialize trend state for this symbol
+                if not hasattr(self, '_price_trends'):
+                    self._price_trends = {}
+                self._price_trends[symbol] = {
+                    "direction": random.choice([-1, 1]),  # -1 = down, 1 = up
+                    "strength": random.uniform(0.5, 1.5),
+                    "cycles": 0,
+                    "phase": random.uniform(0, 2 * math.pi)
+                }
+            else:
+                # Create trending price movements that will trigger RSI signals
+                trend = self._price_trends[symbol]
+                current_price = self.live_prices[symbol]
+
+                # Create wave pattern - prices go up for a while, then down
+                trend["cycles"] += 1
+                trend["phase"] += 0.5  # Faster phase advance
+
+                # Change direction every 8-15 cycles for FASTER oversold/overbought conditions
+                if trend["cycles"] > random.randint(8, 15):
+                    trend["direction"] *= -1  # Reverse direction
+                    trend["cycles"] = 0
+                    trend["strength"] = random.uniform(0.8, 2.0)  # Stronger moves
+                    logger.info(f"📈 {symbol} trend reversed to {'UP' if trend['direction'] > 0 else 'DOWN'}")
+
+                # Calculate price change with trend + noise (larger moves for faster signals)
+                if market_type == "crypto":
+                    base_move = 150 * trend["strength"]  # Bigger moves for crypto
+                elif market_type == "forex":
+                    base_move = 0.0015 * trend["strength"]
+                else:  # stock
+                    base_move = 2.5 * trend["strength"]  # Larger moves for faster RSI triggers
+
+                # Directional move + some noise
+                directional_move = trend["direction"] * base_move
+                noise = random.gauss(0, base_move * 0.3)
+                total_change = directional_move + noise
+
+                # Update price
+                self.live_prices[symbol] = max(current_price + total_change, current_price * 0.9)
 
             # Add to price history
             if symbol not in self.price_history:
@@ -615,17 +672,19 @@ class LiveTradingEngine:
                 "open": price
             })
 
-            logger.info(f"📊 {symbol} ({market_type}): ${price:.2f}")
+            # Log with RSI for debugging
+            rsi = self.calculate_rsi(symbol)
+            logger.info(f"📊 {symbol}: ${price:.2f} | RSI: {rsi:.1f}")
 
     async def equity_updater(self):
-        """Keep updating equity and fetch prices every 2 seconds"""
+        """Keep updating equity and fetch prices every second"""
         while self.is_running:
             # Fetch prices
             await self.fetch_prices_from_massive()
 
             # Update equity
             self.update_equity()
-            await asyncio.sleep(2)  # Faster updates for immediate trading
+            await asyncio.sleep(1)  # Ultra fast updates every 1 second
 
     def evaluate_and_rotate_strategies(self):
         """Evaluate strategy performance and rotate if needed"""

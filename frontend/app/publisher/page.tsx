@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StrategyBlock } from "@/types/strategy";
-import { Key, TrendingUp, Activity, MessageCircle, Send, BarChart3, Sparkles } from "lucide-react";
+import { Key, TrendingUp, Activity, MessageCircle, Send, BarChart3, Zap, FileText, Upload, AlertCircle, X } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 import { generatePublisherResponse } from "@/lib/chat";
 
@@ -57,39 +57,32 @@ export default function PublisherPage() {
       return;
     }
 
-    // Validate that backtest has been run
     if (!backtestResults) {
       setValidationError("Please run a backtest before publishing your strategy");
       return;
     }
 
-    // Save public key
     setPublisherPublicKey(publicKey);
 
-    // Use real backtest results instead of mock data
     const curve: [string, number][] = backtestResults.data.map((point: any) => [
       point.date,
       point.value
     ]);
 
     const stats = {
-      cagr: backtestResults.stats.return, // Use total return as CAGR approximation
+      cagr: backtestResults.stats.return,
       dd: Math.abs(backtestResults.stats.maxDD),
       sharpe: backtestResults.stats.sharpe,
     };
 
     const priceValue = formData.access === "paid" ? Number(formData.price) : undefined;
 
-    console.log("📝 Creating strategy with price input:", formData.price);
-    console.log("💰 Converted price:", priceValue);
-    console.log("📊 Using real backtest stats:", stats);
-
     const strategy = {
       id: `str_${Date.now()}`,
       name: formData.name,
       author: formData.author || "Anonymous",
       ticker: formData.ticker || "SPY",
-      owner: publicKey, // Wallet address to receive payments
+      owner: publicKey,
       access: formData.access,
       price: priceValue,
       summary: formData.summary,
@@ -104,12 +97,8 @@ export default function PublisherPage() {
       stats,
     };
 
-    console.log("✅ Final strategy object:", strategy);
-    console.log("✅ Final price in strategy:", strategy.price);
-
     addStrategy(strategy);
 
-    // If paid strategy, register payment endpoint with backend
     if (strategy.access === "paid" && strategy.price) {
       try {
         const response = await fetch("http://localhost:8000/strategy/register", {
@@ -122,13 +111,11 @@ export default function PublisherPage() {
           }),
         });
 
-        if (response.ok) {
-          console.log("✅ Payment endpoint registered for strategy");
-        } else {
-          console.warn("⚠️ Failed to register payment endpoint");
+        if (!response.ok) {
+          console.warn("Failed to register payment endpoint");
         }
       } catch (error) {
-        console.error("❌ Error registering payment endpoint:", error);
+        console.error("Error registering payment endpoint:", error);
       }
     }
 
@@ -146,19 +133,15 @@ export default function PublisherPage() {
   const handleBacktest = async () => {
     setValidationError(null);
 
-    // Validate based on mode
     if (strategyInputType === "research") {
-      // Research paper mode - only require PDF
       if (!researchFile) {
         setValidationError("Please upload a research paper PDF");
         return;
       }
-      // Use defaults if not provided
       const ticker = formData.ticker.trim() || "SPY";
       const name = formData.name.trim() || researchFile.name.replace(".pdf", "");
       const author = formData.author.trim() || "Anonymous";
 
-      // Update form data with defaults BEFORE validation
       if (!formData.ticker || !formData.name || !formData.author) {
         setFormData(prev => ({
           ...prev,
@@ -168,7 +151,6 @@ export default function PublisherPage() {
         }));
       }
     } else {
-      // Indicators mode - require name and ticker
       if (!formData.ticker) {
         setValidationError("Please enter a ticker symbol to backtest");
         return;
@@ -186,9 +168,6 @@ export default function PublisherPage() {
       let response;
 
       if (strategyInputType === "research") {
-        // Research paper mode - upload PDF and analyze
-        console.log("📄 Analyzing research paper:", researchFile?.name);
-
         const formDataUpload = new FormData();
         formDataUpload.append("file", researchFile!);
         formDataUpload.append("name", formData.name);
@@ -201,16 +180,6 @@ export default function PublisherPage() {
           body: formDataUpload,
         });
       } else {
-        // Technical indicators mode
-        console.log("🤖 Starting AI-powered backtest with SpoonOS:", {
-          name: formData.name,
-          ticker: formData.ticker,
-          summary: formData.summary,
-          indicators: selectedBlocks,
-          custom_block: formData.customBlock,
-          notes: formData.notes,
-        });
-
         response = await fetch("http://localhost:8000/backtest/run-ai", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -232,16 +201,12 @@ export default function PublisherPage() {
       }
 
       const data = await response.json();
-      console.log("✅ AI Backtest complete:", data);
-      console.log("🎯 SpoonOS generated rules:", data.strategy_config);
 
-      // Format data for chart - sample every 5th point to reduce X-axis clutter
       const allPoints = data.results.equity_curve.map((point: any) => ({
-        date: point.date, // Keep full date string for proper display
+        date: point.date,
         value: point.value,
       }));
 
-      // Sample points to show cleaner X-axis (every 10th point)
       const chartData = allPoints.filter((_: any, i: number) => i % 10 === 0 || i === allPoints.length - 1);
 
       const stats = {
@@ -254,11 +219,10 @@ export default function PublisherPage() {
         data: chartData,
         stats,
         fullResults: data.results,
-        aiConfig: data.strategy_config  // Store AI-generated config
+        aiConfig: data.strategy_config
       });
 
     } catch (error) {
-      console.error("❌ AI Backtest failed:", error);
       const errorMsg = error instanceof Error ? error.message : "Unknown error";
       if (strategyInputType === "research") {
         setValidationError(`Research paper analysis failed: ${errorMsg}. Make sure you've uploaded a valid PDF research paper.`);
@@ -278,7 +242,6 @@ export default function PublisherPage() {
     setChatInput("");
 
     try {
-      // Send to AI with current form context
       const response = await generatePublisherResponse(chatInput, {
         name: formData.name,
         summary: formData.summary,
@@ -294,75 +257,64 @@ export default function PublisherPage() {
     } catch (error) {
       const errorResponse = {
         role: "assistant" as const,
-        content: `❌ Error: ${error instanceof Error ? error.message : "Failed to connect to AI. Make sure backend is running on port 8000."}`
+        content: `Error: ${error instanceof Error ? error.message : "Failed to connect to AI. Make sure backend is running on port 8000."}`
       };
       setChatMessages((prev) => [...prev, errorResponse]);
     }
   };
 
   return (
-    <div className="min-h-screen bg-black relative overflow-hidden">
-      {/* Purple Gradient Bottom Left */}
-      <div className="fixed bottom-0 left-0 w-[800px] h-[800px] bg-gradient-to-tr from-purple-600/30 via-blue-600/20 to-transparent blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-[#09090b] relative">
+      {/* Subtle gradient accent */}
+      <div className="absolute top-0 left-1/4 w-[600px] h-[400px] bg-[radial-gradient(ellipse_at_center,_rgba(245,158,11,0.06)_0%,_transparent_70%)] pointer-events-none" />
 
-      {/* Blue Gradient Top Right */}
-      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-gradient-to-bl from-blue-600/20 via-purple-600/15 to-transparent blur-3xl pointer-events-none" />
-
-      <div className="relative z-10 max-w-[1800px] mx-auto px-8 py-12">
-        <div className="mb-12">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-purple-500/10 border border-purple-500/20 rounded-full mb-6">
-            <Sparkles className="h-4 w-4 text-purple-400" />
-            <span className="text-sm font-semibold text-purple-400">AI-Powered Strategy Builder</span>
+      <div className="relative z-10 max-w-[1600px] mx-auto px-6 py-10">
+        {/* Header */}
+        <div className="mb-10">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] rounded-full mb-5">
+            <Zap className="h-3.5 w-3.5 text-[#f59e0b]" />
+            <span className="text-xs font-medium text-[#f59e0b]">AI-Powered Strategy Builder</span>
           </div>
 
-          <h1 className="text-6xl font-bold text-white mb-6 leading-tight tracking-tight">
-            Build your
-            <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-400">
-              trading strategy
-            </span>
+          <h1 className="font-display text-4xl text-[#fafafa] mb-3">
+            Build your <span className="text-[#f59e0b] italic">trading strategy</span>
           </h1>
-
-          <p className="text-xl text-slate-400 leading-relaxed max-w-2xl">
+          <p className="text-[#71717a] max-w-xl">
             Create and monetize your strategies with real-time backtesting and AI assistance.
           </p>
         </div>
 
         {/* Validation Error Banner */}
         {validationError && (
-          <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
+          <div className="mb-6 p-4 bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.2)] rounded-xl">
             <div className="flex items-start gap-3">
-              <div className="w-5 h-5 rounded-full bg-red-500/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-red-400 text-xs font-bold">!</span>
-              </div>
+              <AlertCircle className="w-5 h-5 text-[#ef4444] flex-shrink-0 mt-0.5" />
               <div className="flex-1">
-                <p className="text-sm font-medium text-red-400 mb-1">Validation Error</p>
-                <p className="text-sm text-red-300">{validationError}</p>
+                <p className="text-sm font-medium text-[#ef4444] mb-0.5">Validation Error</p>
+                <p className="text-sm text-[#fca5a5]">{validationError}</p>
               </div>
               <button
                 onClick={() => setValidationError(null)}
-                className="text-red-400 hover:text-red-300 transition-colors"
+                className="text-[#ef4444] hover:text-[#fca5a5] transition-colors"
               >
-                <span className="text-lg leading-none">×</span>
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column: Form */}
           <div className="lg:col-span-2 space-y-6">
             {/* Payment Key Card */}
-            <div className="mb-8 bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8">
+            <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-600/20 to-blue-600/20 border border-purple-500/30 flex items-center justify-center">
-                  <Key className="h-6 w-6 text-purple-400" />
+                <div className="w-10 h-10 rounded-lg bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] flex items-center justify-center">
+                  <Key className="h-5 w-5 text-[#f59e0b]" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-white">Payment Wallet Address</h3>
-                  <p className="text-sm text-slate-400">
-                    Receive USDC payments on Base when your strategies are purchased
-                  </p>
+                  <h3 className="text-[15px] font-semibold text-[#fafafa]">Payment Wallet Address</h3>
+                  <p className="text-xs text-[#71717a]">Receive USDC payments on Base when strategies are purchased</p>
                 </div>
               </div>
               <Input
@@ -370,105 +322,86 @@ export default function PublisherPage() {
                 value={publicKey}
                 onChange={(e) => setPublicKey(e.target.value)}
                 placeholder="Enter your Base/ETH wallet address (0x...)"
-                className="font-mono text-base bg-black/30 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500/50 h-14 px-6"
+                className="h-11"
               />
             </div>
 
             {/* Strategy Form Card */}
-            <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8">
-              <h2 className="text-3xl font-bold text-white mb-8">Strategy Details</h2>
+            <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
+              <h2 className="text-lg font-semibold text-[#fafafa] mb-6">Strategy Details</h2>
 
-              <form onSubmit={handleSubmit} className="space-y-8">
+              <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Basic Info Section */}
-                <div className="space-y-6">
-                  <h3 className="text-xl font-bold text-white border-b border-white/10 pb-4 mb-6">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-medium text-[#a1a1aa] uppercase tracking-wide pb-2 border-b border-[rgba(255,255,255,0.06)]">
                     Basic Information
                   </h3>
 
                   <div>
-                    <label className="block text-base font-semibold text-white mb-3">
-                      Strategy Name {strategyInputType === "indicators" && <span className="text-red-400">*</span>}
-                      {strategyInputType === "research" && <span className="text-slate-500 text-sm ml-2">(auto-filled from PDF)</span>}
+                    <label className="block text-sm font-medium text-[#fafafa] mb-2">
+                      Strategy Name {strategyInputType === "indicators" && <span className="text-[#ef4444]">*</span>}
                     </label>
                     <Input
                       required={strategyInputType === "indicators"}
                       value={formData.name}
-                      onChange={(e) =>
-                        setFormData({ ...formData, name: e.target.value })
-                      }
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder={strategyInputType === "research" ? "Optional - will use PDF filename" : "e.g., MACD Crossover Pro"}
-                      className="bg-black/30 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500/50 h-14 px-6 text-base"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-6">
+                  <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-base font-semibold text-white mb-3">
-                        Author Name {strategyInputType === "indicators" && <span className="text-red-400">*</span>}
+                      <label className="block text-sm font-medium text-[#fafafa] mb-2">
+                        Author Name {strategyInputType === "indicators" && <span className="text-[#ef4444]">*</span>}
                       </label>
                       <Input
                         required={strategyInputType === "indicators"}
                         value={formData.author}
-                        onChange={(e) =>
-                          setFormData({ ...formData, author: e.target.value })
-                        }
-                        placeholder={strategyInputType === "research" ? "Optional - defaults to Anonymous" : "Your name or pseudonym"}
-                        className="bg-black/30 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500/50 h-14 px-6 text-base"
+                        onChange={(e) => setFormData({ ...formData, author: e.target.value })}
+                        placeholder={strategyInputType === "research" ? "Optional" : "Your name"}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-base font-semibold text-white mb-3">
-                        Backtest Ticker {strategyInputType === "indicators" && <span className="text-red-400">*</span>}
+                      <label className="block text-sm font-medium text-[#fafafa] mb-2">
+                        Backtest Ticker {strategyInputType === "indicators" && <span className="text-[#ef4444]">*</span>}
                       </label>
                       <Input
                         required={strategyInputType === "indicators"}
                         value={formData.ticker}
-                        onChange={(e) =>
-                          setFormData({ ...formData, ticker: e.target.value.toUpperCase() })
-                        }
+                        onChange={(e) => setFormData({ ...formData, ticker: e.target.value.toUpperCase() })}
                         placeholder={strategyInputType === "research" ? "Optional - defaults to SPY" : "SPY, AAPL, BTC-USD"}
-                        className="bg-black/30 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500/50 h-14 px-6 text-base font-mono"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-base font-semibold text-white mb-3">
-                      Summary {strategyInputType === "indicators" && <span className="text-red-400">*</span>}
+                    <label className="block text-sm font-medium text-[#fafafa] mb-2">
+                      Summary {strategyInputType === "indicators" && <span className="text-[#ef4444]">*</span>}
                     </label>
                     <Input
                       required={strategyInputType === "indicators"}
                       value={formData.summary}
-                      onChange={(e) =>
-                        setFormData({ ...formData, summary: e.target.value })
-                      }
+                      onChange={(e) => setFormData({ ...formData, summary: e.target.value })}
                       placeholder="Brief description of your strategy"
-                      className="bg-black/30 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500/50 h-14 px-6 text-base"
                     />
                   </div>
                 </div>
 
                 {/* Pricing Section */}
-                <div className="space-y-6">
-                  <h3 className="text-xl font-bold text-white border-b border-white/10 pb-4 mb-6">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-medium text-[#a1a1aa] uppercase tracking-wide pb-2 border-b border-[rgba(255,255,255,0.06)]">
                     Pricing
                   </h3>
 
-                  <div className="grid grid-cols-2 gap-6">
+                  <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-base font-semibold text-white mb-3">
-                        Access Type <span className="text-red-400">*</span>
+                      <label className="block text-sm font-medium text-[#fafafa] mb-2">
+                        Access Type <span className="text-[#ef4444]">*</span>
                       </label>
                       <Select
                         value={formData.access}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            access: e.target.value as "free" | "paid",
-                          })
-                        }
-                        className="bg-black/30 border-white/10 text-white focus:border-purple-500/50 h-14 px-6 text-base"
+                        onChange={(e) => setFormData({ ...formData, access: e.target.value as "free" | "paid" })}
                       >
                         <option value="free">Free</option>
                         <option value="paid">Paid</option>
@@ -477,8 +410,8 @@ export default function PublisherPage() {
 
                     {formData.access === "paid" && (
                       <div>
-                        <label className="block text-base font-semibold text-white mb-3">
-                          Price (USD) <span className="text-red-400">*</span>
+                        <label className="block text-sm font-medium text-[#fafafa] mb-2">
+                          Price (USD) <span className="text-[#ef4444]">*</span>
                         </label>
                         <Input
                           required={formData.access === "paid"}
@@ -486,11 +419,8 @@ export default function PublisherPage() {
                           min="0"
                           step="0.01"
                           value={formData.price}
-                          onChange={(e) =>
-                            setFormData({ ...formData, price: e.target.value })
-                          }
+                          onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                           placeholder="10.00"
-                          className="bg-black/30 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500/50 h-14 px-6 text-base"
                         />
                       </div>
                     )}
@@ -498,103 +428,97 @@ export default function PublisherPage() {
                 </div>
 
                 {/* Strategy Input Type Selection */}
-                <div className="space-y-6">
-                  <h3 className="text-xl font-bold text-white border-b border-white/10 pb-4 mb-6">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-medium text-[#a1a1aa] uppercase tracking-wide pb-2 border-b border-[rgba(255,255,255,0.06)]">
                     Strategy Configuration
                   </h3>
 
-                  {/* Tabs for Input Type */}
-                  <div className="grid grid-cols-2 gap-4 p-1 bg-black/30 rounded-xl border border-white/10">
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-[#0c0c0e] rounded-lg border border-[rgba(255,255,255,0.06)]">
                     <button
                       type="button"
                       onClick={() => setStrategyInputType("indicators")}
-                      className={`h-12 px-4 rounded-lg font-semibold transition-all text-sm ${
+                      className={`h-10 px-4 rounded-md font-medium transition-all text-[13px] flex items-center justify-center gap-2 ${
                         strategyInputType === "indicators"
-                          ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
-                          : "bg-transparent text-slate-400 hover:text-white"
+                          ? "bg-[#f59e0b] text-[#09090b] shadow-[0_0_12px_rgba(245,158,11,0.3)]"
+                          : "text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[rgba(255,255,255,0.05)]"
                       }`}
                     >
-                      📊 Technical Indicators
+                      <BarChart3 className="w-4 h-4" />
+                      Technical Indicators
                     </button>
                     <button
                       type="button"
                       onClick={() => setStrategyInputType("research")}
-                      className={`h-12 px-4 rounded-lg font-semibold transition-all text-sm ${
+                      className={`h-10 px-4 rounded-md font-medium transition-all text-[13px] flex items-center justify-center gap-2 ${
                         strategyInputType === "research"
-                          ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
-                          : "bg-transparent text-slate-400 hover:text-white"
+                          ? "bg-[#f59e0b] text-[#09090b] shadow-[0_0_12px_rgba(245,158,11,0.3)]"
+                          : "text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[rgba(255,255,255,0.05)]"
                       }`}
                     >
-                      📄 Research Paper
+                      <FileText className="w-4 h-4" />
+                      Research Paper
                     </button>
                   </div>
                 </div>
 
-                {/* Technical Indicators Section - ONLY SHOW IN INDICATORS MODE */}
+                {/* Technical Indicators Section */}
                 {strategyInputType === "indicators" && (
-                  <div className="space-y-6">
-                    <h3 className="text-xl font-bold text-white border-b border-white/10 pb-4 mb-6">
-                      Technical Indicators
-                      <span className="ml-2 text-base font-normal text-slate-400">(Optional)</span>
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-medium text-[#a1a1aa] uppercase tracking-wide pb-2 border-b border-[rgba(255,255,255,0.06)]">
+                      Technical Indicators <span className="text-[#71717a] font-normal normal-case">(Optional)</span>
                     </h3>
 
-                  <div className="grid grid-cols-3 gap-4">
-                    {ALLOWED_BLOCKS.map((block) => (
-                      <div
-                        key={block}
-                        className={`flex items-center justify-between p-4 rounded-xl border transition-all cursor-pointer ${
-                          selectedBlocks.includes(block)
-                            ? "bg-purple-500/10 border-purple-500/30"
-                            : "bg-black/20 border-white/10 hover:border-white/20 hover:bg-white/5"
-                        }`}
-                        onClick={() => toggleBlock(block)}
-                      >
-                        <label
-                          htmlFor={`block-${block}`}
-                          className="text-sm font-semibold text-white cursor-pointer flex-1"
+                    <div className="grid grid-cols-3 gap-3">
+                      {ALLOWED_BLOCKS.map((block) => (
+                        <div
+                          key={block}
+                          className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
+                            selectedBlocks.includes(block)
+                              ? "bg-[rgba(245,158,11,0.1)] border-[rgba(245,158,11,0.3)]"
+                              : "bg-[#0c0c0e] border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)]"
+                          }`}
+                          onClick={() => toggleBlock(block)}
                         >
-                          {block}
-                        </label>
-                        <Checkbox
-                          id={`block-${block}`}
-                          checked={selectedBlocks.includes(block)}
-                          onChange={() => toggleBlock(block)}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                          <label className="text-[13px] font-medium text-[#fafafa] cursor-pointer flex-1">
+                            {block}
+                          </label>
+                          <Checkbox
+                            id={`block-${block}`}
+                            checked={selectedBlocks.includes(block)}
+                            onChange={() => toggleBlock(block)}
+                          />
+                        </div>
+                      ))}
+                    </div>
 
-                  <div>
-                    <label className="block text-base font-semibold text-white mb-3">
-                      Custom Indicator
-                    </label>
-                    <Input
-                      value={formData.customBlock}
-                      onChange={(e) =>
-                        setFormData({ ...formData, customBlock: e.target.value })
-                      }
-                      placeholder="Describe your custom indicator (e.g., Fibonacci Retracement, Ichimoku Cloud)"
-                      className="bg-black/30 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500/50 h-14 px-6 text-base"
-                    />
-                  </div>
+                    <div>
+                      <label className="block text-sm font-medium text-[#fafafa] mb-2">
+                        Custom Indicator
+                      </label>
+                      <Input
+                        value={formData.customBlock}
+                        onChange={(e) => setFormData({ ...formData, customBlock: e.target.value })}
+                        placeholder="Describe your custom indicator (e.g., Fibonacci Retracement)"
+                      />
+                    </div>
                   </div>
                 )}
 
                 {/* Research Paper Upload Section */}
                 {strategyInputType === "research" && (
-                  <div className="space-y-6">
-                    <h3 className="text-xl font-bold text-white border-b border-white/10 pb-4 mb-6">
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-medium text-[#a1a1aa] uppercase tracking-wide pb-2 border-b border-[rgba(255,255,255,0.06)]">
                       Upload Research Paper
                     </h3>
 
-                    <div className="bg-gradient-to-br from-purple-500/10 to-blue-500/10 border-2 border-dashed border-purple-500/30 rounded-2xl p-8">
+                    <div className="bg-[#0c0c0e] border border-dashed border-[rgba(255,255,255,0.15)] rounded-xl p-8">
                       <div className="text-center">
-                        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-purple-600/20 to-blue-600/20 border border-purple-500/30 flex items-center justify-center">
-                          <Sparkles className="h-8 w-8 text-purple-400" />
+                        <div className="w-12 h-12 mx-auto mb-4 rounded-lg bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] flex items-center justify-center">
+                          <Upload className="h-5 w-5 text-[#f59e0b]" />
                         </div>
-                        <h4 className="text-lg font-bold text-white mb-2">AI-Powered Strategy Analysis</h4>
-                        <p className="text-sm text-slate-400 mb-6 max-w-md mx-auto">
-                          Upload your research paper (PDF) and our AI will analyze it to automatically generate trading rules and backtest configuration.
+                        <h4 className="text-sm font-semibold text-[#fafafa] mb-1">AI-Powered Analysis</h4>
+                        <p className="text-xs text-[#71717a] mb-5 max-w-sm mx-auto">
+                          Upload your research paper and our AI will analyze it to generate trading rules.
                         </p>
 
                         <input
@@ -603,109 +527,90 @@ export default function PublisherPage() {
                           accept=".pdf"
                           onChange={(e) => {
                             const file = e.target.files?.[0];
-                            if (file) {
-                              setResearchFile(file);
-                            }
+                            if (file) setResearchFile(file);
                           }}
                           className="hidden"
                         />
                         <label
                           htmlFor="research-upload"
-                          className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-500/25 transition-all cursor-pointer"
+                          className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-[13px] font-medium bg-[#f59e0b] text-[#09090b] hover:bg-[#fbbf24] transition-colors cursor-pointer"
                         >
                           {researchFile ? "Change File" : "Upload PDF"}
                         </label>
 
                         {researchFile && (
-                          <div className="mt-4 p-4 bg-black/30 rounded-xl border border-white/10">
-                            <p className="text-sm text-white font-medium">
-                              ✅ {researchFile.name}
-                            </p>
-                            <p className="text-xs text-slate-400 mt-1">
-                              {(researchFile.size / 1024 / 1024).toFixed(2)} MB
-                            </p>
+                          <div className="mt-4 p-3 bg-[rgba(34,197,94,0.1)] border border-[rgba(34,197,94,0.2)] rounded-lg inline-block">
+                            <p className="text-xs text-[#22c55e] font-medium">{researchFile.name}</p>
+                            <p className="text-[10px] text-[#71717a] mt-0.5">{(researchFile.size / 1024 / 1024).toFixed(2)} MB</p>
                           </div>
                         )}
                       </div>
-                    </div>
-
-                    <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
-                      <p className="text-sm text-blue-300">
-                        <strong>💡 How it works:</strong> Our AI will read your research paper, extract the trading strategy, identify entry/exit conditions, risk parameters, and automatically configure the backtest.
-                      </p>
                     </div>
                   </div>
                 )}
 
                 {/* Additional Details Section */}
-                <div className="space-y-6">
-                  <h3 className="text-xl font-bold text-white border-b border-white/10 pb-4 mb-6">
-                    Additional Details
-                    <span className="ml-2 text-base font-normal text-slate-400">(Optional)</span>
+                <div className="space-y-4">
+                  <h3 className="text-sm font-medium text-[#a1a1aa] uppercase tracking-wide pb-2 border-b border-[rgba(255,255,255,0.06)]">
+                    Additional Details <span className="text-[#71717a] font-normal normal-case">(Optional)</span>
                   </h3>
 
                   <div>
-                    <label className="block text-base font-semibold text-white mb-3">
+                    <label className="block text-sm font-medium text-[#fafafa] mb-2">
                       Strategy Notes
                     </label>
                     <textarea
-                      className="flex min-h-[150px] w-full rounded-xl border border-white/10 bg-black/30 px-6 py-4 text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500/50 transition-all resize-none leading-relaxed"
+                      className="flex min-h-[120px] w-full rounded-lg border border-[rgba(255,255,255,0.1)] bg-[#111113] px-3 py-3 text-sm text-[#fafafa] placeholder:text-[#71717a] focus:outline-none focus:border-[rgba(245,158,11,0.5)] focus:ring-1 focus:ring-[rgba(245,158,11,0.2)] transition-all resize-none"
                       value={formData.notes}
-                      onChange={(e) =>
-                        setFormData({ ...formData, notes: e.target.value })
-                      }
-                      placeholder="Explain how your strategy works, market conditions, risk management approach, etc."
+                      onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                      placeholder="Explain how your strategy works, market conditions, risk management..."
                     />
                   </div>
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex gap-4 pt-8 border-t border-white/10">
-                  <Button
-                    type="submit"
-                    className="h-14 px-10 text-lg font-semibold bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 shadow-lg shadow-purple-500/25 rounded-xl"
-                  >
+                <div className="flex gap-3 pt-4 border-t border-[rgba(255,255,255,0.06)]">
+                  <Button type="submit" className="h-11 px-6 text-[13px]">
                     Publish Strategy
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => router.push("/marketplace")}
-                    className="h-14 px-8 text-lg font-semibold border-white/10 hover:border-white/20 hover:bg-white/5 text-white transition-all duration-200 rounded-xl bg-transparent"
+                    className="h-11 px-6 text-[13px]"
                   >
                     Cancel
                   </Button>
                 </div>
               </form>
             </div>
-
           </div>
 
           {/* Right Column: Backtester & Chat */}
-          <div className="lg:col-span-1 space-y-6">
+          <div className="lg:col-span-1 space-y-4">
             {/* Tabs */}
-            <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-2">
-              <div className="grid grid-cols-2 gap-2">
+            <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-1">
+              <div className="grid grid-cols-2 gap-1">
                 <button
                   onClick={() => setActiveTab("backtest")}
-                  className={`h-12 px-4 rounded-xl font-semibold transition-all text-sm ${
+                  className={`h-9 px-4 rounded-lg font-medium transition-all text-[13px] flex items-center justify-center gap-2 ${
                     activeTab === "backtest"
-                      ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
-                      : "bg-transparent text-slate-400 hover:text-white hover:bg-white/5"
+                      ? "bg-[#f59e0b] text-[#09090b]"
+                      : "text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[rgba(255,255,255,0.05)]"
                   }`}
                 >
-                  <BarChart3 className="h-4 w-4 inline mr-2" />
+                  <BarChart3 className="h-4 w-4" />
                   Backtest
                 </button>
                 <button
                   onClick={() => setActiveTab("chat")}
-                  className={`h-12 px-4 rounded-xl font-semibold transition-all text-sm ${
+                  className={`h-9 px-4 rounded-lg font-medium transition-all text-[13px] flex items-center justify-center gap-2 ${
                     activeTab === "chat"
-                      ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
-                      : "bg-transparent text-slate-400 hover:text-white hover:bg-white/5"
+                      ? "bg-[#f59e0b] text-[#09090b]"
+                      : "text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[rgba(255,255,255,0.05)]"
                   }`}
                 >
-                  <MessageCircle className="h-4 w-4 inline mr-2" />
+                  <MessageCircle className="h-4 w-4" />
                   AI Consultant
                 </button>
               </div>
@@ -713,107 +618,97 @@ export default function PublisherPage() {
 
             {/* Backtester Panel */}
             {activeTab === "backtest" && (
-              <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-6 h-[800px] flex flex-col">
-                <div className="mb-6">
-                  <div className="flex items-center gap-2 mb-2">
-                    <BarChart3 className="h-5 w-5 text-purple-400" />
-                    <h3 className="text-xl font-bold text-white">Backtest</h3>
+              <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-5 h-[700px] flex flex-col">
+                <div className="mb-5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <BarChart3 className="h-4 w-4 text-[#f59e0b]" />
+                    <h3 className="text-[15px] font-semibold text-[#fafafa]">Backtest</h3>
                   </div>
-                  <p className="text-sm text-slate-400">
-                    Run backtest to see performance preview
-                  </p>
+                  <p className="text-xs text-[#71717a]">Run backtest to see performance preview</p>
                 </div>
 
                 {!backtestResults && !isBacktesting && (
                   <div className="flex-1 flex flex-col items-center justify-center">
-                    <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-600/20 to-blue-600/20 border border-purple-500/30 flex items-center justify-center mb-6">
-                      <BarChart3 className="h-10 w-10 text-purple-400" />
+                    <div className="w-14 h-14 rounded-xl bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] flex items-center justify-center mb-4">
+                      <BarChart3 className="h-6 w-6 text-[#f59e0b]" />
                     </div>
-                    <h4 className="text-lg font-semibold text-white mb-2">Ready to backtest</h4>
-                    <p className="text-sm text-slate-400 mb-6 text-center max-w-xs">
-                      Run a backtest to evaluate your strategy's historical performance
+                    <h4 className="text-sm font-semibold text-[#fafafa] mb-1">Ready to backtest</h4>
+                    <p className="text-xs text-[#71717a] mb-5 text-center max-w-[200px]">
+                      Run a backtest to evaluate historical performance
                     </p>
-                    <button
-                      onClick={handleBacktest}
-                      className="h-12 px-8 rounded-xl font-semibold bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-500/25 transition-all"
-                    >
+                    <Button onClick={handleBacktest} className="h-10 px-6 text-[13px]">
                       Run Backtest
-                    </button>
+                    </Button>
                   </div>
                 )}
 
                 {isBacktesting && (
                   <div className="flex-1 flex flex-col items-center justify-center">
-                    <div className="relative mb-6">
-                      <div className="w-20 h-20 rounded-full border-4 border-purple-500/20 border-t-purple-500 animate-spin"></div>
+                    <div className="relative mb-4">
+                      <div className="w-14 h-14 rounded-full border-2 border-[rgba(245,158,11,0.2)] border-t-[#f59e0b] animate-spin"></div>
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <Activity className="h-8 w-8 text-purple-400 animate-pulse" />
+                        <Activity className="h-5 w-5 text-[#f59e0b]" />
                       </div>
                     </div>
-                    <h4 className="text-lg font-semibold text-white mb-2">Running backtest...</h4>
-                    <p className="text-sm text-slate-400">Analyzing strategy performance</p>
+                    <h4 className="text-sm font-semibold text-[#fafafa] mb-1">Running backtest...</h4>
+                    <p className="text-xs text-[#71717a]">Analyzing strategy performance</p>
                   </div>
                 )}
 
                 {backtestResults && !isBacktesting && (
                   <>
-                    <div className="flex-1 bg-black/20 rounded-2xl border border-white/5 p-4 mb-6">
+                    <div className="flex-1 bg-[#0c0c0e] rounded-lg border border-[rgba(255,255,255,0.04)] p-3 mb-4">
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={backtestResults.data}>
                           <XAxis
                             dataKey="date"
-                            stroke="#64748b"
-                            tick={{ fontSize: 11 }}
+                            stroke="#71717a"
+                            tick={{ fontSize: 10 }}
                             interval="preserveStartEnd"
                           />
                           <YAxis
-                            stroke="#64748b"
-                            tick={{ fontSize: 11 }}
+                            stroke="#71717a"
+                            tick={{ fontSize: 10 }}
                             domain={['auto', 'auto']}
                           />
                           <Tooltip
                             contentStyle={{
-                              backgroundColor: '#1e293b',
+                              backgroundColor: '#18181b',
                               border: '1px solid rgba(255,255,255,0.1)',
-                              borderRadius: '12px'
+                              borderRadius: '8px',
+                              fontSize: '12px'
                             }}
                           />
                           <Line
                             type="monotone"
                             dataKey="value"
-                            stroke="url(#gradient)"
-                            strokeWidth={3}
+                            stroke="#f59e0b"
+                            strokeWidth={2}
                             dot={false}
                           />
-                          <defs>
-                            <linearGradient id="gradient" x1="0" y1="0" x2="1" y2="0">
-                              <stop offset="0%" stopColor="#a855f7" />
-                              <stop offset="100%" stopColor="#3b82f6" />
-                            </linearGradient>
-                          </defs>
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
 
                     {/* Stats */}
-                    <div className="grid grid-cols-3 gap-4 mb-4">
-                      <div className="bg-black/20 rounded-xl p-4 border border-white/5">
-                        <div className="text-xs text-slate-500 mb-1">Return</div>
-                        <div className="text-xl font-bold text-emerald-400">+{backtestResults.stats.return.toFixed(1)}%</div>
+                    <div className="grid grid-cols-3 gap-3 mb-3">
+                      <div className="bg-[#0c0c0e] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
+                        <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-0.5">Return</div>
+                        <div className="text-lg font-mono font-semibold text-[#22c55e]">+{backtestResults.stats.return.toFixed(1)}%</div>
                       </div>
-                      <div className="bg-black/20 rounded-xl p-4 border border-white/5">
-                        <div className="text-xs text-slate-500 mb-1">Sharpe</div>
-                        <div className="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-400">{backtestResults.stats.sharpe.toFixed(2)}</div>
+                      <div className="bg-[#0c0c0e] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
+                        <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-0.5">Sharpe</div>
+                        <div className="text-lg font-mono font-semibold text-[#f59e0b]">{backtestResults.stats.sharpe.toFixed(2)}</div>
                       </div>
-                      <div className="bg-black/20 rounded-xl p-4 border border-white/5">
-                        <div className="text-xs text-slate-500 mb-1">Max DD</div>
-                        <div className="text-xl font-bold text-red-400">{backtestResults.stats.maxDD.toFixed(1)}%</div>
+                      <div className="bg-[#0c0c0e] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
+                        <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-0.5">Max DD</div>
+                        <div className="text-lg font-mono font-semibold text-[#ef4444]">{backtestResults.stats.maxDD.toFixed(1)}%</div>
                       </div>
                     </div>
 
                     <button
                       onClick={handleBacktest}
-                      className="w-full h-10 rounded-xl font-medium border border-purple-500/30 text-purple-400 hover:bg-purple-500/10 transition-all text-sm"
+                      className="w-full h-9 rounded-lg text-[13px] font-medium border border-[rgba(245,158,11,0.3)] text-[#f59e0b] hover:bg-[rgba(245,158,11,0.1)] transition-all"
                     >
                       Run Again
                     </button>
@@ -824,27 +719,23 @@ export default function PublisherPage() {
 
             {/* Chat Panel */}
             {activeTab === "chat" && (
-              <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-6 h-[800px] flex flex-col">
-                <div className="mb-6">
-                  <div className="flex items-center gap-2 mb-2">
-                    <MessageCircle className="h-5 w-5 text-purple-400" />
-                    <h3 className="text-xl font-bold text-white">AI Strategy Consultant</h3>
+              <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-5 h-[700px] flex flex-col">
+                <div className="mb-5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <MessageCircle className="h-4 w-4 text-[#f59e0b]" />
+                    <h3 className="text-[15px] font-semibold text-[#fafafa]">AI Consultant</h3>
                   </div>
-                  <p className="text-sm text-slate-400">
-                    Get expert advice on your strategy
-                  </p>
+                  <p className="text-xs text-[#71717a]">Get expert advice on your strategy</p>
                 </div>
 
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto space-y-4 mb-4">
+                <div className="flex-1 overflow-y-auto space-y-3 mb-4">
                   {chatMessages.length === 0 ? (
-                    <div className="text-center py-12">
-                      <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-purple-600/20 to-blue-600/20 border border-purple-500/30 flex items-center justify-center">
-                        <Sparkles className="h-8 w-8 text-purple-400" />
+                    <div className="text-center py-10">
+                      <div className="w-12 h-12 mx-auto mb-3 rounded-lg bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] flex items-center justify-center">
+                        <Zap className="h-5 w-5 text-[#f59e0b]" />
                       </div>
-                      <p className="text-slate-400 text-sm">
-                        Ask me anything about your strategy!
-                      </p>
+                      <p className="text-[#71717a] text-xs">Ask me anything about your strategy!</p>
                     </div>
                   ) : (
                     chatMessages.map((msg, idx) => (
@@ -853,13 +744,13 @@ export default function PublisherPage() {
                         className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                       >
                         <div
-                          className={`max-w-[85%] p-4 rounded-2xl ${
+                          className={`max-w-[85%] p-3 rounded-xl text-[13px] ${
                             msg.role === "user"
-                              ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
-                              : "bg-black/30 border border-white/10 text-white"
+                              ? "bg-[#f59e0b] text-[#09090b]"
+                              : "bg-[#0c0c0e] border border-[rgba(255,255,255,0.06)] text-[#fafafa]"
                           }`}
                         >
-                          <p className="text-sm leading-relaxed">{msg.content}</p>
+                          <p className="leading-relaxed">{msg.content}</p>
                         </div>
                       </div>
                     ))
@@ -874,13 +765,13 @@ export default function PublisherPage() {
                     onChange={(e) => setChatInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleChatSend()}
                     placeholder="Ask about risk management, indicators..."
-                    className="flex-1 h-12 px-4 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500/50 transition-all text-sm"
+                    className="flex-1 h-10 px-3 bg-[#0c0c0e] border border-[rgba(255,255,255,0.08)] rounded-lg text-[#fafafa] placeholder:text-[#71717a] focus:outline-none focus:border-[rgba(245,158,11,0.5)] transition-all text-[13px]"
                   />
                   <button
                     onClick={handleChatSend}
-                    className="w-12 h-12 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 flex items-center justify-center transition-all"
+                    className="w-10 h-10 rounded-lg bg-[#f59e0b] hover:bg-[#fbbf24] flex items-center justify-center transition-colors"
                   >
-                    <Send className="h-5 w-5 text-white" />
+                    <Send className="h-4 w-4 text-[#09090b]" />
                   </button>
                 </div>
               </div>
@@ -891,4 +782,3 @@ export default function PublisherPage() {
     </div>
   );
 }
-

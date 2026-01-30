@@ -37,7 +37,7 @@ const TabsList = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "inline-flex h-9 items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1",
+      "inline-flex h-10 items-center gap-1 bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-lg p-1",
       className
     )}
     {...props}
@@ -51,18 +51,20 @@ const TabsTrigger = React.forwardRef<
 >(({ className, value: triggerValue, ...props }, ref) => {
   const context = React.useContext(TabsContext);
   if (!context) throw new Error("TabsTrigger must be used within Tabs");
-  
+
   const isActive = context.value === triggerValue;
-  
+
   return (
     <button
       ref={ref}
       type="button"
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-1.5 text-[13px] font-medium transition-all duration-200",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(245,158,11,0.3)]",
+        "disabled:pointer-events-none disabled:opacity-50",
         isActive
-          ? "bg-blue-500 text-white"
-          : "text-slate-400 hover:text-white",
+          ? "bg-[#f59e0b] text-[#09090b] shadow-[0_0_12px_rgba(245,158,11,0.3)]"
+          : "text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[rgba(255,255,255,0.05)]",
         className
       )}
       onClick={() => context.onValueChange(triggerValue)}
@@ -78,14 +80,14 @@ const TabsContent = React.forwardRef<
 >(({ className, value: contentValue, ...props }, ref) => {
   const context = React.useContext(TabsContext);
   if (!context) throw new Error("TabsContent must be used within Tabs");
-  
+
   if (context.value !== contentValue) return null;
-  
+
   return (
     <div
       ref={ref}
       className={cn(
-        "mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+        "mt-4 focus-visible:outline-none",
         className
       )}
       {...props}
@@ -95,4 +97,3 @@ const TabsContent = React.forwardRef<
 TabsContent.displayName = "TabsContent";
 
 export { Tabs, TabsList, TabsTrigger, TabsContent };
-

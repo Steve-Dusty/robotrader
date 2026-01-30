@@ -14,12 +14,26 @@ def run_simple_backtest(ticker: str, indicators: list[str], period: str = "1y", 
     Simple backtest that uses the selected indicators dynamically
     Returns: dict with results
     """
-    # Get data
-    stock = yf.Ticker(ticker)
-    df = stock.history(period=period)
+    import time
 
-    if df.empty:
-        raise ValueError(f"No data for {ticker}")
+    # Get data with retry
+    df = None
+    for attempt in range(3):
+        try:
+            stock = yf.Ticker(ticker)
+            df = stock.history(period=period)
+            if not df.empty:
+                break
+            # Try yf.download as fallback
+            df = yf.download(ticker, period=period, progress=False)
+            if not df.empty:
+                break
+        except Exception as e:
+            print(f"Attempt {attempt + 1} failed: {e}")
+            time.sleep(1)
+
+    if df is None or df.empty:
+        raise ValueError(f"No data for {ticker} after 3 attempts")
 
     # Calculate all possible indicators
     df['rsi'] = calculate_rsi(df['Close'])
@@ -188,12 +202,26 @@ def run_ai_backtest(ticker: str, strategy_config: Dict[str, Any], period: str = 
     Returns:
         dict with backtest results
     """
-    # Get data
-    stock = yf.Ticker(ticker)
-    df = stock.history(period=period)
+    import time
 
-    if df.empty:
-        raise ValueError(f"No data for {ticker}")
+    # Get data with retry
+    df = None
+    for attempt in range(3):
+        try:
+            stock = yf.Ticker(ticker)
+            df = stock.history(period=period)
+            if not df.empty:
+                break
+            # Try yf.download as fallback
+            df = yf.download(ticker, period=period, progress=False)
+            if not df.empty:
+                break
+        except Exception as e:
+            print(f"Attempt {attempt + 1} failed: {e}")
+            time.sleep(1)
+
+    if df is None or df.empty:
+        raise ValueError(f"No data for {ticker} after 3 attempts")
 
     # Calculate all indicators
     df['rsi'] = calculate_rsi(df['Close'])

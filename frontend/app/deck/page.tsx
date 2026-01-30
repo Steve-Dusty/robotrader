@@ -8,7 +8,7 @@ import { ChatSidebar } from "@/components/chat/chat-sidebar";
 import { Message } from "@/components/chat/chat-window";
 import { generateDeckResponse } from "@/lib/chat";
 import { useRouter } from "next/navigation";
-import { Rocket, MessageCircle } from "lucide-react";
+import { Rocket, MessageCircle, Layers, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function DeckPage() {
@@ -34,7 +34,6 @@ export default function DeckPage() {
 
     try {
       await deployActiveStrategies();
-      // Wait 2.5 seconds before redirecting
       setTimeout(() => {
         router.push("/trading");
       }, 2500);
@@ -67,24 +66,26 @@ export default function DeckPage() {
 
   if (deck.length === 0) {
     return (
-      <div className="min-h-screen bg-[#0a0a0a]">
-        <div className="max-w-7xl mx-auto px-8 py-6">
+      <div className="min-h-screen bg-[#09090b]">
+        <div className="max-w-7xl mx-auto px-6 py-8">
           <div className="mb-8">
-            <h1 className="text-2xl font-semibold text-white mb-1">My Deck</h1>
-            <p className="text-sm text-slate-500">Manage and deploy your trading strategies</p>
+            <h1 className="text-2xl font-display text-[#fafafa] mb-1">My Deck</h1>
+            <p className="text-sm text-[#71717a]">Manage and deploy your trading strategies</p>
           </div>
-          <div className="bg-[#151515] border border-white/[0.08] rounded-lg p-16 text-center">
+
+          <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-16 text-center">
             <div className="max-w-md mx-auto">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-xl bg-white/5 flex items-center justify-center border border-white/10">
-                <Rocket className="h-8 w-8 text-purple-400" />
+              <div className="w-14 h-14 mx-auto mb-5 rounded-xl bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] flex items-center justify-center">
+                <Layers className="h-6 w-6 text-[#f59e0b]" />
               </div>
-              <h3 className="text-lg font-semibold text-white mb-2">Your deck is empty</h3>
-              <p className="text-sm text-slate-400 mb-6">Add strategies from the marketplace to get started</p>
+              <h3 className="text-lg font-semibold text-[#fafafa] mb-2">Your deck is empty</h3>
+              <p className="text-sm text-[#71717a] mb-6">Add strategies from the marketplace to start building your portfolio</p>
               <Button
                 onClick={() => router.push("/marketplace")}
-                className="h-9 px-6 text-sm font-medium bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 shadow-lg shadow-purple-500/25 text-white rounded-lg"
+                className="h-10 px-6 text-[13px]"
               >
                 Browse Strategies
+                <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </div>
           </div>
@@ -94,43 +95,47 @@ export default function DeckPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a]">
-
+    <div className="min-h-screen bg-[#09090b]">
       <div className={cn("transition-all duration-300", isChatOpen ? "pr-96" : "")}>
-        <div className="max-w-7xl mx-auto px-8 py-6">
+        <div className="max-w-7xl mx-auto px-6 py-8">
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
             <div>
-              <h1 className="text-2xl font-semibold text-white mb-1">My Deck</h1>
-              <p className="text-sm text-slate-500">{deck.length} strategies • {activeCount} active</p>
+              <h1 className="text-2xl font-display text-[#fafafa] mb-1">My Deck</h1>
+              <p className="text-sm text-[#71717a]">
+                <span className="font-mono text-[#fafafa]">{deck.length}</span> strategies
+                <span className="text-[#71717a] mx-2">·</span>
+                <span className="font-mono text-[#22c55e]">{activeCount}</span> active
+              </p>
             </div>
 
             <div className="flex items-center gap-3">
               <Button
                 onClick={() => setIsChatOpen(!isChatOpen)}
                 variant="outline"
-                className="h-9 px-4 text-sm font-medium border-white/10 hover:border-white/20 hover:bg-white/5 text-slate-300 transition-all duration-200 rounded-lg bg-transparent"
+                className="h-10 px-4 text-[13px]"
               >
-                <MessageCircle className="h-4 w-4 mr-1.5" />
-                {isChatOpen ? "Close Chat" : "Chat"}
+                <MessageCircle className="h-4 w-4 mr-2" />
+                {isChatOpen ? "Close Chat" : "AI Assistant"}
               </Button>
               <Button
                 onClick={handleDeploy}
                 disabled={isDeploying || activeCount === 0}
-                className="h-9 px-4 text-sm font-medium bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 shadow-lg shadow-purple-500/25 text-white disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
+                className="h-10 px-5 text-[13px]"
               >
-                <Rocket className="h-4 w-4 mr-1.5" />
-                {isDeploying ? "Deploying..." : `Deploy ${activeCount}`}
+                <Rocket className="h-4 w-4 mr-2" />
+                {isDeploying ? "Deploying..." : `Deploy ${activeCount > 0 ? activeCount : ''}`}
               </Button>
             </div>
           </div>
 
           {/* Strategy List */}
           <div className="space-y-4">
-            {deck.map((strategy) => (
+            {deck.map((strategy, index) => (
               <StrategyRow
                 key={strategy.id}
                 strategy={strategy}
+                index={index + 1}
                 onToggleActive={(id, active) =>
                   updateDeckStrategy(id, { active })
                 }
@@ -143,6 +148,7 @@ export default function DeckPage() {
           </div>
         </div>
       </div>
+
       <ChatSidebar
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
@@ -154,21 +160,21 @@ export default function DeckPage() {
 
       {/* Deployment Modal */}
       {showDeployModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-md bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-purple-500/30 rounded-3xl p-8 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#09090b]/80 backdrop-blur-sm">
+          <div className="relative w-full max-w-md bg-[#111113] border border-[rgba(255,255,255,0.1)] rounded-xl p-8 shadow-2xl">
             <div className="flex flex-col items-center text-center">
               <div className="relative mb-6">
-                <div className="w-20 h-20 rounded-full border-4 border-purple-500/20 border-t-purple-500 animate-spin"></div>
+                <div className="w-16 h-16 rounded-full border-2 border-[rgba(245,158,11,0.2)] border-t-[#f59e0b] animate-spin"></div>
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <Rocket className="h-8 w-8 text-purple-400 animate-pulse" />
+                  <Rocket className="h-6 w-6 text-[#f59e0b]" />
                 </div>
               </div>
-              <h3 className="text-2xl font-bold text-white mb-3">Deploying Strategies</h3>
-              <p className="text-slate-300 mb-2">
-                Launching <span className="font-bold text-purple-400">{activeCount} active {activeCount === 1 ? 'strategy' : 'strategies'}</span>
+              <h3 className="text-xl font-semibold text-[#fafafa] mb-2">Deploying Strategies</h3>
+              <p className="text-[#a1a1aa] mb-1">
+                Launching <span className="font-mono font-semibold text-[#f59e0b]">{activeCount}</span> active {activeCount === 1 ? 'strategy' : 'strategies'}
               </p>
-              <p className="text-sm text-slate-400">
-                Taking you to the live dashboard...
+              <p className="text-sm text-[#71717a]">
+                Redirecting to live dashboard...
               </p>
             </div>
           </div>

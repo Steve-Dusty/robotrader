@@ -2,7 +2,7 @@
 
 import { useStore } from "@/store/useStore";
 import { StrategyCard } from "@/components/marketplace/strategy-card";
-import { Filter, Plus } from "lucide-react";
+import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -11,73 +11,96 @@ export default function MarketplacePage() {
   const strategies = useStore((state) => state.strategies);
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "free" | "paid">("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const filteredStrategies = strategies.filter((s) => {
-    if (filter === "all") return true;
-    return s.access === filter;
+    const matchesFilter = filter === "all" ? true : s.access === filter;
+    const matchesSearch = searchQuery === "" ||
+      s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.summary.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesFilter && matchesSearch;
   });
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a]">
-      <div className="max-w-7xl mx-auto px-8 py-6">
+    <div className="min-h-screen bg-[#09090b]">
+      <div className="max-w-7xl mx-auto px-6 py-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-semibold text-white mb-1">Strategies</h1>
-            <p className="text-sm text-slate-500">{strategies.length} strategies available</p>
+            <h1 className="text-2xl font-display text-[#fafafa] mb-1">Strategy Marketplace</h1>
+            <p className="text-sm text-[#71717a]">
+              <span className="font-mono text-[#f59e0b]">{strategies.length}</span> verified strategies available
+            </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Filter Tabs */}
-            <div className="flex items-center gap-1 bg-white/5 border border-white/10 rounded-lg p-1">
-              <button
-                onClick={() => setFilter("all")}
-                className={`px-4 py-1.5 text-sm font-medium rounded transition-colors ${
-                  filter === "all"
-                    ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setFilter("free")}
-                className={`px-4 py-1.5 text-sm font-medium rounded transition-colors ${
-                  filter === "free"
-                    ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                Free
-              </button>
-              <button
-                onClick={() => setFilter("paid")}
-                className={`px-4 py-1.5 text-sm font-medium rounded transition-colors ${
-                  filter === "paid"
-                    ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                Paid
-              </button>
-            </div>
+          <Button
+            onClick={() => router.push("/publisher")}
+            className="h-10 px-5 text-[13px]"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Publish Strategy
+          </Button>
+        </div>
 
-            <Button
-              onClick={() => router.push("/publisher")}
-              className="h-9 px-4 text-sm font-medium bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 shadow-lg shadow-purple-500/25 text-white rounded-lg"
-            >
-              <Plus className="h-4 w-4 mr-1.5" />
-              Publish Strategy
-            </Button>
+        {/* Filters Bar */}
+        <div className="flex flex-col sm:flex-row gap-4 mb-8">
+          {/* Search */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#71717a]" />
+            <input
+              type="text"
+              placeholder="Search strategies..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full h-10 pl-10 pr-4 bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-lg text-[13px] text-[#fafafa] placeholder:text-[#71717a] focus:outline-none focus:border-[rgba(245,158,11,0.5)] focus:ring-1 focus:ring-[rgba(245,158,11,0.2)] transition-all"
+            />
+          </div>
+
+          {/* Filter Tabs */}
+          <div className="flex items-center gap-1 bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-lg p-1">
+            {[
+              { value: "all", label: "All" },
+              { value: "free", label: "Free" },
+              { value: "paid", label: "Paid" },
+            ].map((tab) => (
+              <button
+                key={tab.value}
+                onClick={() => setFilter(tab.value as "all" | "free" | "paid")}
+                className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-all duration-200 ${
+                  filter === tab.value
+                    ? "bg-[#f59e0b] text-[#09090b] shadow-[0_0_12px_rgba(245,158,11,0.3)]"
+                    : "text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[rgba(255,255,255,0.05)]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
+
+        {/* Results count */}
+        {searchQuery && (
+          <p className="text-xs text-[#71717a] mb-4">
+            Found <span className="font-mono text-[#fafafa]">{filteredStrategies.length}</span> strategies
+          </p>
+        )}
 
         {/* Strategies Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredStrategies.map((strategy) => (
-            <StrategyCard key={strategy.id} strategy={strategy} />
-          ))}
-        </div>
+        {filteredStrategies.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredStrategies.map((strategy) => (
+              <StrategyCard key={strategy.id} strategy={strategy} />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="w-12 h-12 rounded-xl bg-[rgba(255,255,255,0.05)] flex items-center justify-center mb-4">
+              <SlidersHorizontal className="w-5 h-5 text-[#71717a]" />
+            </div>
+            <p className="text-[#fafafa] font-medium mb-1">No strategies found</p>
+            <p className="text-sm text-[#71717a]">Try adjusting your filters or search query</p>
+          </div>
+        )}
       </div>
     </div>
   );

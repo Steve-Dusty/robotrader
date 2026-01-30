@@ -3,8 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useStore } from "@/store/useStore";
 import { Button } from "@/components/ui/button";
-import { Play, Square, TrendingUp, DollarSign, Activity, BarChart3, ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { Play, Square, TrendingUp, DollarSign, Activity, BarChart3, ArrowUpRight, ArrowDownRight, Zap, X } from "lucide-react";
+import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, ComposedChart, Area } from "recharts";
 
 interface TradingState {
   is_running: boolean;
@@ -50,6 +50,11 @@ interface EquityPoint {
   equity: number;
   cash: number;
   positions_value: number;
+  trade?: {
+    action: "buy" | "sell";
+    symbol: string;
+    pnl?: number;
+  };
 }
 
 interface AIDecision {
@@ -70,7 +75,6 @@ export default function TradingDashboard() {
   const [error, setError] = useState<string | null>(null);
   const pollInterval = useRef<NodeJS.Timeout | null>(null);
 
-  // Fetch trading state from API
   const fetchTradingState = async () => {
     try {
       const response = await fetch("http://localhost:8000/trading/state");
@@ -83,7 +87,7 @@ export default function TradingDashboard() {
 
       if (data.success && data.state) {
         setTradingState(data.state);
-        setError(null); // Clear any previous errors
+        setError(null);
       } else {
         throw new Error("Invalid response format from backend");
       }
@@ -94,13 +98,12 @@ export default function TradingDashboard() {
     }
   };
 
-  // Poll every 2 seconds when trading is active
   useEffect(() => {
-    fetchTradingState(); // Initial fetch
+    fetchTradingState();
 
     const interval = setInterval(() => {
       fetchTradingState();
-    }, 2000);
+    }, 1000);
 
     pollInterval.current = interval;
 
@@ -116,14 +119,13 @@ export default function TradingDashboard() {
     setError(null);
 
     try {
-      // Send ALL strategies from deck (active + inactive) for intelligent rotation
       const allStrategies = deck.map((s) => ({
         id: s.id,
         name: s.name,
         ticker: s.ticker,
         active: s.active,
         priority: s.priority,
-        strategy_config: (s as any).strategy_config || {}, // From backtest results
+        strategy_config: (s as any).strategy_config || {},
       }));
 
       const activeCount = allStrategies.filter((s) => s.active).length;
@@ -132,8 +134,6 @@ export default function TradingDashboard() {
         setError("No active strategies in deck. Please activate at least one strategy.");
         return;
       }
-
-      console.log(`🚀 Starting with ${activeCount} active, ${allStrategies.length - activeCount} available for rotation`);
 
       const response = await fetch("http://localhost:8000/trading/start", {
         method: "POST",
@@ -147,15 +147,11 @@ export default function TradingDashboard() {
 
       const data = await response.json();
 
-      if (data.success) {
-        console.log(`✅ Trading started with ${activeCount} active strategies`);
-        setError(null);
-      } else {
+      if (!data.success) {
         throw new Error("Failed to start trading");
       }
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Unknown error";
-      console.error("Failed to start trading:", errorMsg);
       setError(`Failed to start trading: ${errorMsg}`);
     } finally {
       setIsStarting(false);
@@ -177,15 +173,11 @@ export default function TradingDashboard() {
 
       const data = await response.json();
 
-      if (data.success) {
-        console.log("✅ Trading stopped");
-        setError(null);
-      } else {
+      if (!data.success) {
         throw new Error("Failed to stop trading");
       }
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Unknown error";
-      console.error("Failed to stop trading:", errorMsg);
       setError(`Failed to stop trading: ${errorMsg}`);
     } finally {
       setIsStopping(false);
@@ -209,36 +201,38 @@ export default function TradingDashboard() {
     return new Date(timestamp).toLocaleTimeString();
   };
 
-  // Transform equity curve for chart
-  let chartData = tradingState?.equity_curve.map((point) => ({
+  let chartData = tradingState?.equity_curve.map((point, index) => ({
     time: formatTime(point.timestamp),
     value: point.equity,
+    index,
+    trade: point.trade,
+    isBuy: point.trade?.action === "buy",
+    isSell: point.trade?.action === "sell",
   })) || [];
 
-  // Ensure at least 2 points for line chart (duplicate first point if needed)
   if (chartData.length === 1) {
     chartData = [chartData[0], { ...chartData[0] }];
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a]">
-      <div className="max-w-[1800px] mx-auto px-8 py-6">
+    <div className="min-h-screen bg-[#09090b]">
+      <div className="max-w-[1800px] mx-auto px-6 py-8">
         {/* Error Banner */}
         {error && (
-          <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
+          <div className="mb-6 p-4 bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.2)] rounded-xl">
             <div className="flex items-start gap-3">
-              <div className="w-5 h-5 rounded-full bg-red-500/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-red-400 text-xs font-bold">!</span>
+              <div className="w-5 h-5 rounded-full bg-[rgba(239,68,68,0.2)] flex items-center justify-center flex-shrink-0 mt-0.5">
+                <span className="text-[#ef4444] text-xs font-bold">!</span>
               </div>
               <div className="flex-1">
-                <p className="text-sm font-medium text-red-400 mb-1">Error</p>
-                <p className="text-sm text-red-300">{error}</p>
+                <p className="text-sm font-medium text-[#ef4444] mb-0.5">Error</p>
+                <p className="text-sm text-[#fca5a5]">{error}</p>
               </div>
               <button
                 onClick={() => setError(null)}
-                className="text-red-400 hover:text-red-300 transition-colors"
+                className="text-[#ef4444] hover:text-[#fca5a5] transition-colors"
               >
-                <span className="text-lg leading-none">×</span>
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -247,9 +241,9 @@ export default function TradingDashboard() {
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-2xl font-semibold text-white mb-1">Live Trading Dashboard</h1>
-            <p className="text-sm text-slate-500">
-              Paper trading • {deck.filter((s) => s.active).length} active strategies
+            <h1 className="text-2xl font-display text-[#fafafa] mb-1">Live Trading</h1>
+            <p className="text-sm text-[#71717a]">
+              Paper trading · <span className="font-mono text-[#f59e0b]">{deck.filter((s) => s.active).length}</span> active strategies
             </p>
           </div>
 
@@ -258,56 +252,56 @@ export default function TradingDashboard() {
               <Button
                 onClick={handleStart}
                 disabled={isStarting || deck.filter((s) => s.active).length === 0}
-                className="h-9 px-4 text-sm font-medium bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 shadow-lg shadow-emerald-500/25 text-white disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
+                className="h-10 px-5 text-[13px] bg-[#22c55e] hover:bg-[#16a34a] shadow-[0_0_20px_rgba(34,197,94,0.3)]"
               >
-                <Play className="h-4 w-4 mr-1.5" />
+                <Play className="h-4 w-4 mr-2" />
                 {isStarting ? "Starting..." : "Start Trading"}
               </Button>
             ) : (
               <Button
                 onClick={handleStop}
                 disabled={isStopping}
-                className="h-9 px-4 text-sm font-medium bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 shadow-lg shadow-red-500/25 text-white disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
+                className="h-10 px-5 text-[13px] bg-[#ef4444] hover:bg-[#dc2626] shadow-[0_0_20px_rgba(239,68,68,0.3)]"
               >
-                <Square className="h-4 w-4 mr-1.5" />
+                <Square className="h-4 w-4 mr-2" />
                 {isStopping ? "Stopping..." : "Stop Trading"}
               </Button>
             )}
 
             {tradingState?.is_running && (
-              <div className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-                <span className="text-sm font-medium text-emerald-400">Live</span>
+              <div className="flex items-center gap-2 px-4 py-2 bg-[rgba(34,197,94,0.1)] border border-[rgba(34,197,94,0.2)] rounded-lg">
+                <div className="w-2 h-2 bg-[#22c55e] rounded-full status-live" />
+                <span className="text-[13px] font-medium text-[#22c55e]">Live</span>
               </div>
             )}
           </div>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-4 gap-4 mb-6">
           <StatCard
-            icon={<DollarSign className="h-5 w-5 text-purple-400" />}
+            icon={<DollarSign className="h-4 w-4 text-[#f59e0b]" />}
             label="Total Equity"
             value={formatCurrency(tradingState?.total_equity || 100000)}
             change={formatPercentage(tradingState?.pnl_percentage || 0)}
             positive={(tradingState?.pnl_percentage || 0) >= 0}
           />
           <StatCard
-            icon={<TrendingUp className="h-5 w-5 text-blue-400" />}
+            icon={<TrendingUp className="h-4 w-4 text-[#6366f1]" />}
             label="Total P&L"
             value={formatCurrency(tradingState?.total_pnl || 0)}
             change={`${tradingState?.total_trades || 0} trades`}
             positive={(tradingState?.total_pnl || 0) >= 0}
           />
           <StatCard
-            icon={<Activity className="h-5 w-5 text-emerald-400" />}
+            icon={<Activity className="h-4 w-4 text-[#22c55e]" />}
             label="Win Rate"
             value={`${tradingState?.win_rate.toFixed(1) || 0}%`}
             change={`${tradingState?.winning_trades || 0}/${tradingState?.total_trades || 0}`}
             positive={(tradingState?.win_rate || 0) >= 50}
           />
           <StatCard
-            icon={<BarChart3 className="h-5 w-5 text-orange-400" />}
+            icon={<BarChart3 className="h-4 w-4 text-[#ef4444]" />}
             label="Cash Available"
             value={formatCurrency(tradingState?.cash || 100000)}
             change={formatCurrency(tradingState?.positions_value || 0) + " in positions"}
@@ -316,192 +310,295 @@ export default function TradingDashboard() {
         </div>
 
         {/* Main Chart */}
-        <div className="bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-white/10 rounded-3xl p-8 mb-8">
-          <h2 className="text-xl font-bold text-white mb-6">Portfolio Value</h2>
-          <div className="h-[400px]">
+        <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-6 mb-6">
+          <div className="flex items-center justify-between mb-5">
+            <h2 className="text-[15px] font-semibold text-[#fafafa]">Portfolio Value</h2>
+            <div className="flex items-center gap-4 text-xs">
+              <div className="flex items-center gap-1.5">
+                <div className="w-2.5 h-2.5 rounded-full bg-[#22c55e]" />
+                <span className="text-[#71717a]">Buy</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="w-2.5 h-2.5 rounded-full bg-[#ef4444]" />
+                <span className="text-[#71717a]">Sell</span>
+              </div>
+            </div>
+          </div>
+          <div className="h-[350px]">
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" />
+                <ComposedChart data={chartData}>
+                  <defs>
+                    <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.2}/>
+                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                   <XAxis
                     dataKey="time"
-                    stroke="#64748b"
-                    style={{ fontSize: "12px" }}
+                    stroke="#71717a"
+                    style={{ fontSize: "11px" }}
+                    tickLine={false}
                   />
                   <YAxis
-                    stroke="#64748b"
-                    style={{ fontSize: "12px" }}
-                    domain={["dataMin - 1000", "dataMax + 1000"]}
+                    stroke="#71717a"
+                    style={{ fontSize: "11px" }}
+                    domain={["dataMin - 500", "dataMax + 500"]}
+                    tickLine={false}
+                    tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#1a1a1a",
-                      border: "1px solid #ffffff20",
+                      backgroundColor: "#18181b",
+                      border: "1px solid rgba(255,255,255,0.1)",
                       borderRadius: "8px",
+                      padding: "10px",
+                      fontSize: "12px",
                     }}
-                    labelStyle={{ color: "#ffffff" }}
+                    labelStyle={{ color: "#fafafa", marginBottom: "6px" }}
+                    formatter={(value: number, name: string, props: any) => {
+                      const trade = props.payload?.trade;
+                      if (trade) {
+                        return [
+                          <span key="v">
+                            ${value.toLocaleString()}
+                            <span className={`ml-2 text-xs ${trade.action === 'buy' ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
+                              {trade.action.toUpperCase()} {trade.symbol}
+                              {trade.pnl && ` (${trade.pnl >= 0 ? '+' : ''}$${trade.pnl.toFixed(0)})`}
+                            </span>
+                          </span>,
+                          "Value"
+                        ];
+                      }
+                      return [`$${value.toLocaleString()}`, "Value"];
+                    }}
                   />
-                  <Line
+                  <Area
                     type="monotone"
                     dataKey="value"
-                    stroke="#8b5cf6"
+                    stroke="#f59e0b"
                     strokeWidth={2}
-                    dot={false}
+                    fill="url(#colorValue)"
+                    dot={(props: any) => {
+                      const { cx, cy, payload } = props;
+                      if (payload.isBuy) {
+                        return (
+                          <circle
+                            key={`buy-${payload.index}`}
+                            cx={cx}
+                            cy={cy}
+                            r={5}
+                            fill="#22c55e"
+                            stroke="#0c0c0e"
+                            strokeWidth={2}
+                          />
+                        );
+                      }
+                      if (payload.isSell) {
+                        return (
+                          <circle
+                            key={`sell-${payload.index}`}
+                            cx={cx}
+                            cy={cy}
+                            r={5}
+                            fill="#ef4444"
+                            stroke="#0c0c0e"
+                            strokeWidth={2}
+                          />
+                        );
+                      }
+                      return null;
+                    }}
+                    activeDot={{ r: 4, fill: "#f59e0b" }}
                   />
-                </LineChart>
+                </ComposedChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex flex-col items-center justify-center text-slate-500">
-                <BarChart3 className="h-12 w-12 mb-3 opacity-20" />
+              <div className="h-full flex flex-col items-center justify-center text-[#71717a]">
+                <BarChart3 className="h-10 w-10 mb-3 opacity-20" />
                 <p className="text-sm">Start trading to see portfolio performance</p>
                 {deck.filter((s) => s.active).length === 0 && (
-                  <p className="text-xs mt-2 text-slate-600">Add strategies to your deck first</p>
+                  <p className="text-xs mt-2 text-[#52525b]">Add strategies to your deck first</p>
                 )}
               </div>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-6">
+        <div className="grid grid-cols-3 gap-4">
           {/* Positions */}
-          <div className="bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-white/10 rounded-3xl p-8">
-            <h2 className="text-xl font-bold text-white mb-6">Open Positions</h2>
-            <div className="space-y-4">
+          <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
+              <h2 className="text-[15px] font-semibold text-[#fafafa]">Open Positions</h2>
+              {tradingState?.positions && tradingState.positions.length > 0 && (
+                <span className="text-[10px] px-2 py-0.5 bg-[rgba(245,158,11,0.1)] text-[#f59e0b] rounded font-mono">
+                  {tradingState.positions.length}
+                </span>
+              )}
+            </div>
+            <div className="p-4 space-y-2 max-h-[350px] overflow-y-auto">
               {tradingState?.positions && tradingState.positions.length > 0 ? (
                 tradingState.positions.map((position) => (
                   <div
                     key={position.symbol}
-                    className="flex items-center justify-between p-4 bg-white/[0.02] rounded-xl border border-white/5"
+                    className="flex items-center justify-between p-3 bg-[#0c0c0e] rounded-lg border border-[rgba(255,255,255,0.04)]"
                   >
                     <div>
-                      <p className="font-semibold text-white">{position.symbol}</p>
-                      <p className="text-sm text-slate-400">
-                        {position.quantity.toFixed(2)} shares @ {formatCurrency(position.avg_entry_price)}
+                      <p className="text-[13px] font-semibold text-[#fafafa]">{position.symbol}</p>
+                      <p className="text-xs text-[#71717a]">
+                        {position.quantity.toFixed(2)} @ {formatCurrency(position.avg_entry_price)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-white">{formatCurrency(position.current_price)}</p>
-                      <p className={`text-sm ${position.unrealized_pnl >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                        {formatCurrency(position.unrealized_pnl)}
+                      <p className="text-[13px] font-mono font-semibold text-[#fafafa]">{formatCurrency(position.current_price)}</p>
+                      <p className={`text-xs font-mono ${position.unrealized_pnl >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"}`}>
+                        {position.unrealized_pnl >= 0 ? "+" : ""}{formatCurrency(position.unrealized_pnl)}
                       </p>
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-12">
-                  <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-white/5 flex items-center justify-center">
-                    <TrendingUp className="h-6 w-6 text-slate-600" />
+                <div className="text-center py-10">
+                  <div className="w-10 h-10 mx-auto mb-3 rounded-lg bg-[rgba(255,255,255,0.05)] flex items-center justify-center">
+                    <TrendingUp className="h-5 w-5 text-[#52525b]" />
                   </div>
-                  <p className="text-sm text-slate-500">No open positions</p>
-                  <p className="text-xs text-slate-600 mt-1">Positions will appear here when trades execute</p>
+                  <p className="text-xs text-[#71717a]">No open positions</p>
                 </div>
               )}
             </div>
           </div>
 
           {/* Recent Orders */}
-          <div className="bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-white/10 rounded-3xl p-8">
-            <h2 className="text-xl font-bold text-white mb-6">Order Feed</h2>
-            <div className="space-y-3 max-h-[400px] overflow-y-auto">
+          <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
+              <h2 className="text-[15px] font-semibold text-[#fafafa]">Order Feed</h2>
+              {tradingState?.recent_orders && tradingState.recent_orders.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <div className="w-1.5 h-1.5 bg-[#22c55e] rounded-full status-live" />
+                  <span className="text-[10px] text-[#71717a]">Live</span>
+                </div>
+              )}
+            </div>
+            <div className="p-4 space-y-2 max-h-[350px] overflow-y-auto">
               {tradingState?.recent_orders && tradingState.recent_orders.length > 0 ? (
-                tradingState.recent_orders.reverse().map((order) => (
+                [...tradingState.recent_orders].reverse().slice(0, 20).map((order, idx) => (
                   <div
                     key={order.id}
-                    className="flex items-start gap-3 p-4 bg-white/[0.02] rounded-xl border border-white/5"
+                    className={`flex items-start gap-3 p-3 rounded-lg border ${
+                      order.side === "buy"
+                        ? "bg-[rgba(34,197,94,0.05)] border-[rgba(34,197,94,0.15)]"
+                        : "bg-[rgba(239,68,68,0.05)] border-[rgba(239,68,68,0.15)]"
+                    }`}
                   >
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                      order.side === "buy" ? "bg-emerald-500/10" : "bg-red-500/10"
+                    <div className={`w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 ${
+                      order.side === "buy" ? "bg-[rgba(34,197,94,0.2)]" : "bg-[rgba(239,68,68,0.2)]"
                     }`}>
                       {order.side === "buy" ? (
-                        <ArrowDownRight className="h-4 w-4 text-emerald-400" />
+                        <ArrowDownRight className="h-3.5 w-3.5 text-[#22c55e]" />
                       ) : (
-                        <ArrowUpRight className="h-4 w-4 text-red-400" />
+                        <ArrowUpRight className="h-3.5 w-3.5 text-[#ef4444]" />
                       )}
                     </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-sm font-semibold uppercase ${
-                          order.side === "buy" ? "text-emerald-400" : "text-red-400"
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className={`text-[10px] font-semibold uppercase ${
+                          order.side === "buy" ? "text-[#22c55e]" : "text-[#ef4444]"
                         }`}>
                           {order.side}
                         </span>
-                        <span className="text-sm font-semibold text-white">{order.symbol}</span>
+                        <span className="text-xs font-semibold text-[#fafafa]">{order.symbol}</span>
+                        <span className="text-[10px] text-[#52525b]">{formatTime(order.timestamp)}</span>
                       </div>
-                      <p className="text-xs text-slate-400 mb-1">
+                      <p className="text-[11px] text-[#a1a1aa]">
                         {order.quantity.toFixed(2)} @ {formatCurrency(order.filled_price || order.price)}
                       </p>
-                      <p className="text-xs text-slate-500">{order.reason}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-slate-500">{formatTime(order.timestamp)}</p>
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-12">
-                  <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-white/5 flex items-center justify-center">
-                    <Activity className="h-6 w-6 text-slate-600" />
+                <div className="text-center py-10">
+                  <div className="w-10 h-10 mx-auto mb-3 rounded-lg bg-[rgba(255,255,255,0.05)] flex items-center justify-center">
+                    <Activity className="h-5 w-5 text-[#52525b]" />
                   </div>
-                  <p className="text-sm text-slate-500">No orders yet</p>
-                  <p className="text-xs text-slate-600 mt-1">Order history will appear here once trading starts</p>
+                  <p className="text-xs text-[#71717a]">No orders yet</p>
                 </div>
               )}
             </div>
           </div>
 
           {/* AI Decision Log */}
-          <div className="bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-white/10 rounded-3xl p-8">
-            <h2 className="text-xl font-bold text-white mb-6">AI Decision Log</h2>
-            <div className="space-y-3 max-h-[400px] overflow-y-auto">
+          <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4 text-[#f59e0b]" />
+                <h2 className="text-[15px] font-semibold text-[#fafafa]">AI Decisions</h2>
+              </div>
+              {tradingState?.ai_decisions && tradingState.ai_decisions.length > 0 && (
+                <span className="text-[10px] px-2 py-0.5 bg-[rgba(245,158,11,0.1)] text-[#f59e0b] rounded font-mono">
+                  {tradingState.ai_decisions.length}
+                </span>
+              )}
+            </div>
+            <div className="p-4 space-y-2 max-h-[350px] overflow-y-auto">
               {tradingState?.ai_decisions && tradingState.ai_decisions.length > 0 ? (
-                tradingState.ai_decisions.reverse().map((decision, idx) => (
+                [...tradingState.ai_decisions].reverse().slice(0, 15).map((decision, idx) => (
                   <div
                     key={idx}
-                    className="flex items-start gap-3 p-4 bg-white/[0.02] rounded-xl border border-white/5"
+                    className={`flex items-start gap-3 p-3 rounded-lg border ${
+                      decision.action === "entry" ? "bg-[rgba(99,102,241,0.05)] border-[rgba(99,102,241,0.15)]" :
+                      decision.action === "exit" ? "bg-[rgba(168,85,247,0.05)] border-[rgba(168,85,247,0.15)]" :
+                      decision.action === "rotate_in" ? "bg-[rgba(34,197,94,0.05)] border-[rgba(34,197,94,0.15)]" :
+                      "bg-[rgba(249,115,22,0.05)] border-[rgba(249,115,22,0.15)]"
+                    }`}
                   >
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                      decision.action === "entry" ? "bg-blue-500/10" :
-                      decision.action === "exit" ? "bg-purple-500/10" :
-                      decision.action === "rotate_in" ? "bg-emerald-500/10" : "bg-orange-500/10"
+                    <div className={`w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 text-xs font-bold ${
+                      decision.action === "entry" ? "bg-[rgba(99,102,241,0.2)] text-[#6366f1]" :
+                      decision.action === "exit" ? "bg-[rgba(168,85,247,0.2)] text-[#a855f7]" :
+                      decision.action === "rotate_in" ? "bg-[rgba(34,197,94,0.2)] text-[#22c55e]" :
+                      "bg-[rgba(249,115,22,0.2)] text-[#f97316]"
                     }`}>
                       {decision.action === "entry" ? "→" :
                        decision.action === "exit" ? "←" :
                        decision.action === "rotate_in" ? "↻" : "⊗"}
                     </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs font-semibold uppercase px-2 py-0.5 rounded ${
-                          decision.action === "entry" ? "bg-blue-500/20 text-blue-400" :
-                          decision.action === "exit" ? "bg-purple-500/20 text-purple-400" :
-                          decision.action === "rotate_in" ? "bg-emerald-500/20 text-emerald-400" :
-                          "bg-orange-500/20 text-orange-400"
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className={`text-[10px] font-semibold uppercase ${
+                          decision.action === "entry" ? "text-[#6366f1]" :
+                          decision.action === "exit" ? "text-[#a855f7]" :
+                          decision.action === "rotate_in" ? "text-[#22c55e]" :
+                          "text-[#f97316]"
                         }`}>
                           {decision.action.replace("_", " ")}
                         </span>
-                        <span className="text-xs font-semibold text-white">{decision.strategy}</span>
+                        <span className="text-xs font-semibold text-[#fafafa]">{decision.symbol}</span>
+                        {decision.pnl !== undefined && (
+                          <span className={`text-xs font-mono ${decision.pnl >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"}`}>
+                            {decision.pnl >= 0 ? "+" : ""}${decision.pnl.toFixed(0)}
+                          </span>
+                        )}
                       </div>
-                      <p className="text-xs text-slate-300 mb-1.5 leading-relaxed">
-                        {decision.reasoning}
-                      </p>
-                      <div className="flex items-center justify-between">
-                        <span className={`text-xs ${
-                          decision.confidence === "high" ? "text-emerald-400" :
-                          decision.confidence === "medium" ? "text-yellow-400" : "text-red-400"
+                      <p className="text-[11px] text-[#71717a] truncate">{decision.strategy}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded ${
+                          decision.confidence === "high" ? "bg-[rgba(34,197,94,0.15)] text-[#22c55e]" :
+                          decision.confidence === "medium" ? "bg-[rgba(234,179,8,0.15)] text-[#eab308]" :
+                          "bg-[rgba(239,68,68,0.15)] text-[#ef4444]"
                         }`}>
-                          {decision.confidence} confidence
+                          {decision.confidence}
                         </span>
-                        <span className="text-xs text-slate-500">{formatTime(decision.timestamp)}</span>
+                        <span className="text-[9px] text-[#52525b]">{formatTime(decision.timestamp)}</span>
                       </div>
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-12">
-                  <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-white/5 flex items-center justify-center">
-                    <Activity className="h-6 w-6 text-slate-600" />
+                <div className="text-center py-10">
+                  <div className="w-10 h-10 mx-auto mb-3 rounded-lg bg-[rgba(255,255,255,0.05)] flex items-center justify-center">
+                    <Zap className="h-5 w-5 text-[#52525b]" />
                   </div>
-                  <p className="text-sm text-slate-500">No AI decisions yet</p>
-                  <p className="text-xs text-slate-600 mt-1">AI reasoning will appear here once trading starts</p>
+                  <p className="text-xs text-[#71717a]">No AI decisions yet</p>
                 </div>
               )}
             </div>
@@ -522,15 +619,15 @@ interface StatCardProps {
 
 function StatCard({ icon, label, value, change, positive }: StatCardProps) {
   return (
-    <div className="bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-white/10 rounded-2xl p-6">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center">
+    <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-5">
+      <div className="flex items-center gap-2.5 mb-3">
+        <div className="w-8 h-8 rounded-lg bg-[rgba(255,255,255,0.05)] flex items-center justify-center">
           {icon}
         </div>
-        <p className="text-sm text-slate-400">{label}</p>
+        <p className="text-xs text-[#71717a]">{label}</p>
       </div>
-      <p className="text-2xl font-bold text-white mb-1">{value}</p>
-      <p className={`text-sm ${positive ? "text-emerald-400" : "text-red-400"}`}>
+      <p className="text-xl font-mono font-semibold text-[#fafafa] mb-1">{value}</p>
+      <p className={`text-xs font-mono ${positive ? "text-[#22c55e]" : "text-[#ef4444]"}`}>
         {change}
       </p>
     </div>

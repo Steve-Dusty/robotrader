@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChatWindow, Message } from "./chat-window";
 
@@ -24,29 +24,27 @@ export function ChatSidebar({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-slate-800 bg-slate-900/95 backdrop-blur-sm flex flex-col shadow-2xl">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded bg-sky-500/10">
-            <svg className="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
+    <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-[rgba(255,255,255,0.08)] bg-[#111113]/98 backdrop-blur-xl flex flex-col shadow-2xl">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(255,255,255,0.06)] bg-[#0c0c0e]">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)] flex items-center justify-center">
+            <Zap className="w-4 h-4 text-[#f59e0b]" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-slate-50">{title}</h2>
-            <p className="text-xs text-slate-400">Ask about your strategies</p>
+            <h2 className="text-[14px] font-semibold text-[#fafafa]">{title}</h2>
+            <p className="text-[11px] text-[#71717a]">Ask about your strategies</p>
           </div>
         </div>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={onClose}
-          className="h-7 w-7 p-0 hover:bg-slate-800"
+          className="h-8 w-8"
         >
-          <X className="h-4 w-4 text-slate-400" />
+          <X className="h-4 w-4" />
         </Button>
       </div>
-      <div className="flex-1 overflow-hidden bg-slate-950">
+      <div className="flex-1 overflow-hidden bg-[#09090b]">
         <ChatWindow
           messages={messages}
           onSend={onSend}
@@ -57,4 +55,3 @@ export function ChatSidebar({
     </div>
   );
 }
-

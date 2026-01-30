@@ -19,15 +19,14 @@ export function ChatMessage({ role, content }: ChatMessageProps) {
     >
       <div
         className={cn(
-          "max-w-[75%] rounded-lg px-4 py-2.5",
+          "max-w-[80%] rounded-xl px-4 py-3",
           isUser
-            ? "bg-sky-500 text-white"
-            : "bg-slate-800 border border-slate-700 text-slate-200"
+            ? "bg-[#f59e0b] text-[#09090b]"
+            : "bg-[#111113] border border-[rgba(255,255,255,0.08)] text-[#fafafa]"
         )}
       >
-        <p className="text-sm leading-relaxed whitespace-pre-wrap">{content}</p>
+        <p className="text-[13px] leading-relaxed whitespace-pre-wrap">{content}</p>
       </div>
     </div>
   );
 }
-

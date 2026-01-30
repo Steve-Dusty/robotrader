@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { runBacktest, type BacktestResult } from "@/lib/api";
+import { BarChart3, TrendingUp, Activity, LineChart } from "lucide-react";
 
 export default function ChartsPage() {
   const [customTicker, setCustomTicker] = useState("");
@@ -34,63 +35,55 @@ export default function ChartsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black">
+    <div className="min-h-screen bg-[#09090b]">
       <div className="max-w-7xl mx-auto px-6 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-semibold text-white mb-2">
-            Advanced Market Charts
-          </h1>
-          <p className="text-slate-400">
+          <h1 className="text-2xl font-display text-[#fafafa] mb-2">Market Charts</h1>
+          <p className="text-sm text-[#71717a]">
             Real-time market data with technical indicators powered by yfinance
           </p>
         </div>
 
         {/* Ticker Selection */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Select Stock</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2 mb-4">
-              {popularTickers.map((ticker) => (
-                <Button
-                  key={ticker}
-                  onClick={() => setSelectedTicker(ticker)}
-                  variant={selectedTicker === ticker ? "default" : "outline"}
-                  size="sm"
-                  className={
-                    selectedTicker === ticker
-                      ? "bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500"
-                      : ""
-                  }
-                >
-                  {ticker}
-                </Button>
-              ))}
-            </div>
-
-            <div className="flex gap-2">
-              <Input
-                placeholder="Enter custom ticker (e.g., BTC-USD, GLD)"
-                value={customTicker}
-                onChange={(e) => setCustomTicker(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleCustomTicker()}
-                className="flex-1"
-              />
-              <Button onClick={handleCustomTicker} variant="outline">
-                Load
-              </Button>
-              <Button
-                onClick={runSimpleBacktest}
-                disabled={loadingBacktest}
-                className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500"
+        <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-5 mb-6">
+          <h3 className="text-[15px] font-semibold text-[#fafafa] mb-4">Select Stock</h3>
+          <div className="flex flex-wrap gap-2 mb-4">
+            {popularTickers.map((ticker) => (
+              <button
+                key={ticker}
+                onClick={() => setSelectedTicker(ticker)}
+                className={`h-8 px-4 text-[13px] font-medium rounded-md transition-all ${
+                  selectedTicker === ticker
+                    ? "bg-[#f59e0b] text-[#09090b] shadow-[0_0_12px_rgba(245,158,11,0.3)]"
+                    : "bg-[#0c0c0e] border border-[rgba(255,255,255,0.08)] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[rgba(255,255,255,0.15)]"
+                }`}
               >
-                {loadingBacktest ? "Running..." : "Backtest"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+                {ticker}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex gap-2">
+            <Input
+              placeholder="Enter custom ticker (e.g., BTC-USD, GLD)"
+              value={customTicker}
+              onChange={(e) => setCustomTicker(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleCustomTicker()}
+              className="flex-1"
+            />
+            <Button onClick={handleCustomTicker} variant="outline" className="h-10">
+              Load
+            </Button>
+            <Button
+              onClick={runSimpleBacktest}
+              disabled={loadingBacktest}
+              className="h-10"
+            >
+              {loadingBacktest ? "Running..." : "Backtest"}
+            </Button>
+          </div>
+        </div>
 
         {/* Main Chart */}
         <div className="mb-6">
@@ -100,72 +93,66 @@ export default function ChartsPage() {
         {/* Backtest Results */}
         {backtestResult && (
           <>
-            <Card className="mb-6">
-              <CardHeader>
-                <CardTitle>Backtest Results - {backtestResult.ticker}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">Initial Capital</div>
-                    <div className="text-lg font-semibold text-white">
-                      ${backtestResult.initial_capital.toLocaleString()}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">Final Value</div>
-                    <div className="text-lg font-semibold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-400">
-                      ${backtestResult.final_value.toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">Total Return</div>
-                    <div
-                      className={`text-lg font-semibold ${
-                        backtestResult.total_return >= 0
-                          ? "text-green-400"
-                          : "text-red-400"
-                      }`}
-                    >
-                      {(backtestResult.total_return * 100).toFixed(2)}%
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">CAGR</div>
-                    <div className="text-lg font-semibold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-400">
-                      {(backtestResult.cagr * 100).toFixed(2)}%
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">Max Drawdown</div>
-                    <div className="text-lg font-semibold text-red-400">
-                      {(backtestResult.max_drawdown * 100).toFixed(2)}%
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">Sharpe Ratio</div>
-                    <div className="text-lg font-semibold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-400">
-                      {backtestResult.sharpe.toFixed(2)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">Strategy</div>
-                    <div className="text-lg font-semibold text-white capitalize">
-                      {backtestResult.strategy.replace("_", " ")}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">Period</div>
-                    <div className="text-lg font-semibold text-white">
-                      {backtestResult.period.toUpperCase()}
-                    </div>
+            <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-5 mb-6">
+              <h3 className="text-[15px] font-semibold text-[#fafafa] mb-4">
+                Backtest Results - <span className="font-mono text-[#f59e0b]">{backtestResult.ticker}</span>
+              </h3>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-[#0c0c0e] rounded-lg p-4 border border-[rgba(255,255,255,0.04)]">
+                  <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-1">Initial Capital</div>
+                  <div className="text-lg font-mono font-semibold text-[#fafafa]">
+                    ${backtestResult.initial_capital.toLocaleString()}
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+                <div className="bg-[#0c0c0e] rounded-lg p-4 border border-[rgba(255,255,255,0.04)]">
+                  <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-1">Final Value</div>
+                  <div className="text-lg font-mono font-semibold text-[#f59e0b]">
+                    ${backtestResult.final_value.toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </div>
+                </div>
+                <div className="bg-[#0c0c0e] rounded-lg p-4 border border-[rgba(255,255,255,0.04)]">
+                  <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-1">Total Return</div>
+                  <div className={`text-lg font-mono font-semibold ${
+                    backtestResult.total_return >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"
+                  }`}>
+                    {backtestResult.total_return >= 0 ? "+" : ""}{(backtestResult.total_return * 100).toFixed(2)}%
+                  </div>
+                </div>
+                <div className="bg-[#0c0c0e] rounded-lg p-4 border border-[rgba(255,255,255,0.04)]">
+                  <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-1">CAGR</div>
+                  <div className="text-lg font-mono font-semibold text-[#f59e0b]">
+                    {(backtestResult.cagr * 100).toFixed(2)}%
+                  </div>
+                </div>
+                <div className="bg-[#0c0c0e] rounded-lg p-4 border border-[rgba(255,255,255,0.04)]">
+                  <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-1">Max Drawdown</div>
+                  <div className="text-lg font-mono font-semibold text-[#ef4444]">
+                    {(backtestResult.max_drawdown * 100).toFixed(2)}%
+                  </div>
+                </div>
+                <div className="bg-[#0c0c0e] rounded-lg p-4 border border-[rgba(255,255,255,0.04)]">
+                  <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-1">Sharpe Ratio</div>
+                  <div className="text-lg font-mono font-semibold text-[#f59e0b]">
+                    {backtestResult.sharpe.toFixed(2)}
+                  </div>
+                </div>
+                <div className="bg-[#0c0c0e] rounded-lg p-4 border border-[rgba(255,255,255,0.04)]">
+                  <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-1">Strategy</div>
+                  <div className="text-lg font-semibold text-[#fafafa] capitalize">
+                    {backtestResult.strategy.replace("_", " ")}
+                  </div>
+                </div>
+                <div className="bg-[#0c0c0e] rounded-lg p-4 border border-[rgba(255,255,255,0.04)]">
+                  <div className="text-[10px] text-[#71717a] uppercase tracking-wide mb-1">Period</div>
+                  <div className="text-lg font-semibold text-[#fafafa]">
+                    {backtestResult.period.toUpperCase()}
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {/* Equity Curve */}
             <AdvancedChart
@@ -176,53 +163,63 @@ export default function ChartsPage() {
         )}
 
         {/* Info Section */}
-        <Card className="mt-6">
-          <CardHeader>
-            <CardTitle>Features</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div>
-                <h3 className="font-semibold text-white mb-2">Chart Types</h3>
-                <ul className="space-y-1 text-slate-400">
-                  <li>• Line Chart - Simple price visualization</li>
-                  <li>• Area Chart - Filled price chart</li>
-                  <li>• OHLC Chart - Open, High, Low, Close bars</li>
-                </ul>
+        <div className="bg-[#111113] border border-[rgba(255,255,255,0.08)] rounded-xl p-5 mt-6">
+          <h3 className="text-[15px] font-semibold text-[#fafafa] mb-5">Features</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 text-sm">
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-8 h-8 rounded-lg bg-[rgba(245,158,11,0.1)] flex items-center justify-center">
+                  <LineChart className="w-4 h-4 text-[#f59e0b]" />
+                </div>
+                <h4 className="font-medium text-[#fafafa]">Chart Types</h4>
               </div>
-              <div>
-                <h3 className="font-semibold text-white mb-2">
-                  Technical Indicators
-                </h3>
-                <ul className="space-y-1 text-slate-400">
-                  <li>• EMA (20, 50) - Exponential Moving Average</li>
-                  <li>• SMA (20, 50) - Simple Moving Average</li>
-                  <li>• RSI - Relative Strength Index</li>
-                  <li>• MACD - Moving Average Convergence Divergence</li>
-                  <li>• Bollinger Bands - Volatility indicator</li>
-                </ul>
-              </div>
-              <div>
-                <h3 className="font-semibold text-white mb-2">Time Frames</h3>
-                <ul className="space-y-1 text-slate-400">
-                  <li>• 1 Month to 5 Years</li>
-                  <li>• Daily intervals</li>
-                  <li>• Real-time data via yfinance</li>
-                </ul>
-              </div>
-              <div>
-                <h3 className="font-semibold text-white mb-2">
-                  Backtesting
-                </h3>
-                <ul className="space-y-1 text-slate-400">
-                  <li>• Buy & Hold strategy simulation</li>
-                  <li>• Performance metrics (CAGR, Sharpe, Drawdown)</li>
-                  <li>• Equity curve visualization</li>
-                </ul>
-              </div>
+              <ul className="space-y-1 text-[#71717a] text-xs">
+                <li>Line Chart - Simple price visualization</li>
+                <li>Area Chart - Filled price chart</li>
+                <li>OHLC Chart - Open, High, Low, Close</li>
+              </ul>
             </div>
-          </CardContent>
-        </Card>
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-8 h-8 rounded-lg bg-[rgba(99,102,241,0.1)] flex items-center justify-center">
+                  <Activity className="w-4 h-4 text-[#6366f1]" />
+                </div>
+                <h4 className="font-medium text-[#fafafa]">Indicators</h4>
+              </div>
+              <ul className="space-y-1 text-[#71717a] text-xs">
+                <li>EMA/SMA Moving Averages</li>
+                <li>RSI - Relative Strength Index</li>
+                <li>MACD & Bollinger Bands</li>
+              </ul>
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-8 h-8 rounded-lg bg-[rgba(34,197,94,0.1)] flex items-center justify-center">
+                  <TrendingUp className="w-4 h-4 text-[#22c55e]" />
+                </div>
+                <h4 className="font-medium text-[#fafafa]">Time Frames</h4>
+              </div>
+              <ul className="space-y-1 text-[#71717a] text-xs">
+                <li>1 Month to 5 Years</li>
+                <li>Daily intervals</li>
+                <li>Real-time data via yfinance</li>
+              </ul>
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-8 h-8 rounded-lg bg-[rgba(239,68,68,0.1)] flex items-center justify-center">
+                  <BarChart3 className="w-4 h-4 text-[#ef4444]" />
+                </div>
+                <h4 className="font-medium text-[#fafafa]">Backtesting</h4>
+              </div>
+              <ul className="space-y-1 text-[#71717a] text-xs">
+                <li>Buy & Hold strategy</li>
+                <li>Performance metrics</li>
+                <li>Equity curve visualization</li>
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
