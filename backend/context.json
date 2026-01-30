@@ -1,0 +1,96 @@
+{
+  "platform": {
+    "name": "Strategy Marketplace",
+    "description": "A marketplace for algorithmic trading strategies where sellers publish strategies with performance data and buyers purchase and deploy them to their trading deck.",
+    "features": [
+      "Browse trading strategies with full performance data",
+      "Backtest results and AI explanations",
+      "Purchase strategies with Solana payments",
+      "Deploy strategies to trading deck",
+      "AI consultant for strategy optimization"
+    ]
+  },
+  "user_roles": {
+    "buyers": {
+      "description": "Users who browse and purchase trading strategies",
+      "actions": [
+        "Browse marketplace strategies",
+        "View strategy performance metrics (CAGR, Sharpe, Max Drawdown)",
+        "Purchase strategies using Solana wallet",
+        "Add strategies to their deck",
+        "Chat with AI about strategies",
+        "Deploy active strategies"
+      ]
+    },
+    "sellers": {
+      "description": "Users who create and publish trading strategies",
+      "actions": [
+        "Create new strategies with indicators (RSI, MACD, EMA, SMA, Bollinger, Custom)",
+        "Run backtests to evaluate performance",
+        "Set pricing (free or paid)",
+        "Provide strategy notes and documentation",
+        "Receive payments via Solana wallet",
+        "Chat with AI consultant for optimization"
+      ]
+    }
+  },
+  "strategy_metrics": {
+    "cagr": {
+      "name": "Compound Annual Growth Rate",
+      "description": "The mean annual growth rate of an investment over a specified period",
+      "format": "percentage"
+    },
+    "sharpe": {
+      "name": "Sharpe Ratio",
+      "description": "Measures risk-adjusted returns - higher is better",
+      "format": "decimal"
+    },
+    "max_drawdown": {
+      "name": "Maximum Drawdown",
+      "description": "The maximum observed loss from a peak to a trough",
+      "format": "percentage"
+    },
+    "win_rate": {
+      "name": "Win Rate",
+      "description": "Percentage of profitable trades",
+      "format": "percentage"
+    }
+  },
+  "technical_indicators": {
+    "RSI": "Relative Strength Index - momentum oscillator measuring speed and magnitude of price changes",
+    "MACD": "Moving Average Convergence Divergence - trend-following momentum indicator",
+    "EMA": "Exponential Moving Average - gives more weight to recent prices",
+    "SMA": "Simple Moving Average - arithmetic mean of prices over a period",
+    "Bollinger": "Bollinger Bands - volatility bands placed above and below a moving average",
+    "Custom": "User-defined custom indicators"
+  },
+  "pages": {
+    "home": {
+      "path": "/",
+      "description": "Landing page introducing the platform"
+    },
+    "marketplace": {
+      "path": "/marketplace",
+      "description": "Browse all available strategies with filters (all/free/paid)"
+    },
+    "strategy_detail": {
+      "path": "/strategy/[id]",
+      "description": "Detailed view of a strategy with performance chart, stats, AI analysis, and purchase options"
+    },
+    "publisher": {
+      "path": "/publisher",
+      "description": "Create and publish new strategies with backtest functionality and AI consultant"
+    },
+    "deck": {
+      "path": "/deck",
+      "description": "Manage purchased strategies, set priority, activate/deactivate, and deploy"
+    }
+  },
+  "ai_capabilities": {
+    "strategy_analysis": "Analyze strategy performance, indicators, and provide insights",
+    "optimization_suggestions": "Suggest improvements for risk management, indicators, and parameters",
+    "market_context": "Provide market context and explain strategy behavior",
+    "deck_management": "Help prioritize strategies and optimize portfolio allocation",
+    "education": "Explain trading concepts, technical indicators, and metrics"
+  }
+}
